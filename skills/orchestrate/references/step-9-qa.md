@@ -9,8 +9,9 @@ checked one by one in Step 8; this pass covers what they could not. Its folder i
    the batch verdicts and their `results.md` paths; the cases to run now (those that cross
    batches, every case still BLOCKED, and one smoke pass per touched surface); the run name; the
    folder; and whether to write the walkthrough, as the Repo fact says: `always`, `when UI changed`
-   (a web, native, mobile or game surface changed), or `off`. It preloads `qa-tester` and
-   `walkthrough`, so screenshots and logs stay in its context and only its report reaches yours. It
+   (a web, native, mobile or game surface changed), or `off`. It preloads `qa-tester` and loads
+   `walkthrough` when it writes one, so screenshots and logs stay in its context and only its
+   report reaches yours. It
    exercises the main checkout, which the user's servers serve. A check that starts a server, such
    as serving a worktree, is yours: `qa` never starts or stops one, and a subagent's shell returns
    to the main checkout on every call.

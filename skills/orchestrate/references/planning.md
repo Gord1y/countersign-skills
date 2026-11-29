@@ -8,7 +8,8 @@ Fewer than about 3 lookups in files you know: read them yourself. Otherwise spaw
 (`agents/researcher.md`, `haiku`, effort `low`) for search, and do judgement across many files
 yourself, by range. Always pass `model` and `effort`, and ask for at most 30 lines back: paths
 with line ranges and the facts, never file contents. Where no `researcher` agent is installed,
-use `Explore` with `haiku` and `low`.
+use `Explore` with `haiku` and `low`. Learn from long-established, widely used projects, and
+name the ones you read.
 
 ## Step 2: one plan file, one round of questions, one yes
 
@@ -38,8 +39,8 @@ Write one plan file, `~/.claude/plans/<repo>-<run>.md`, in this order (`referenc
   merges
 - what the run pre-authorizes: dependencies to add, files to delete, any command the user would
   otherwise be asked about
-- every load-bearing decision, as a question with its options, your recommendation and an
-  `Answer:` line
+- every load-bearing decision, as a question with its options, your recommendation
+  (worded so that answering "yes" accepts it) and an `Answer:` line
 
 Give the user the file's path, then ask in one round: the forms (AskUserQuestion) back to back,
 at most four questions per form, highest leverage first, and no work between forms. Write each
@@ -74,7 +75,8 @@ again, and `plan-lint verify` passes from then on.
   design), then Steps 3 to 10 from the plan file. It never re-opens an answered question.
 - **Hand off through `context-transfer`, pointing at the plan file and the run folder, only when
   the context passes about 150K tokens, or the harness, the directory or the person changes.**
-  The session knows its size from a Countersign context note or the status line. Update the run
+  If `context-transfer` isn't offered, the install is broken: say so and ask the user to re-run
+  `install.sh`. The session knows its size from a Countersign context note or the status line. Update the run
   folder first. A PR ends when its work is done, not at a handoff: unfinished work goes on in the
   same branch and PR in the next session.
 - **Work bigger than one PR**, or past about twelve questions, becomes phases: one index plan,

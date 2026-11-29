@@ -99,7 +99,7 @@ if user_tmp=$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then
   jq -e --arg t "${user_tmp%/}" '.sandbox.filesystem.allowWrite | index($t) != null' "$settings_json" >/dev/null || fail "settings.json does not let the sandbox write the macOS user temp folder"
 fi
 grep -q '^## Code$' "$home/.codex/AGENTS.md" || fail "AGENTS.md does not expand the code rule"
-grep -q '^## Planning and orchestration$' "$home/.codex/AGENTS.md" || fail "AGENTS.md lacks the orchestration rule, which Codex needs for orchestrate's routing table"
+grep -q '^## Planning and orchestration$' "$home/.codex/AGENTS.md" || fail "AGENTS.md lacks the orchestration rule, which tells Codex to invoke orchestrate"
 grep -q '^## Memory$' "$home/.codex/AGENTS.md" && fail "AGENTS.md took the memory rule, which rules.tsv keeps for Claude Code"
 grep -q '^@' "$home/.codex/AGENTS.md" && fail "AGENTS.md kept an unexpanded import"
 cut -f1 "$root/rules.tsv" | while read -r rule; do
@@ -107,6 +107,11 @@ cut -f1 "$root/rules.tsv" | while read -r rule; do
 done
 for file in "$root"/rules/*.md; do
   grep -q "^$(basename "$file" .md)$(printf '\t')" "$root/rules.tsv" || fail "rules.tsv does not list $(basename "$file")"
+done
+rules_bytes=$(awk -F "$tab" '{ split($2, agents, ","); for (i in agents) if (agents[i] == "claude") print $1 }' "$root/rules.tsv" | while read -r rule; do cat "$root/rules/$rule.md"; done | wc -c | tr -d ' ')
+[ "$rules_bytes" -le 3072 ] || fail "the rules rules.tsv marks for claude total $rules_bytes bytes, over 3072"
+for path in $(grep -ohE 'reference/[A-Za-z0-9_-]+\.md' "$root"/rules/*.md | sort -u); do
+  [ -f "$root/rules/$path" ] || fail "a rule names rules/$path, which does not exist"
 done
 local_line='If `local.md` exists next to this file, read it; where it disagrees with this file, it wins.'
 for skill in "$root"/skills/*/; do

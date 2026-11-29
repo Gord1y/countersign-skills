@@ -75,7 +75,7 @@ Each playbook names these steps in this order and adds its own delta.
 - **prove**: `gate` passes (a gate that waits on a tree lock or machine slot is normal: run it with
   a Bash timeout of 600000 and never start a second one); a fix lands with a test that failed first; `qa` or `qa-tester` per
   surface; a UI diff gets a `walkthrough`.
-- **review**: `conformance` per the orchestration rule's routing table; an unplanned file keeps
+- **review**: `conformance` per `references/step-3-model-effort.md` "Routing"; an unplanned file keeps
   the PR in draft.
 - **pr**: `feature-pr-description` writes `pr.md`; give the push commands, never push.
 - **clickup**: `skip: no ClickUp task` until a task id is known, and `skip: no clickup agent` when no
@@ -114,6 +114,7 @@ Read only the file for the step in hand. Steps 3 to 10 run in orchestrator mode,
 | 8: land and commit | `references/step-8-land.md` | landing a unit, or `land-worktree` refuses |
 | 9: QA the run | `references/step-9-qa.md` | the composed gate is green |
 | 10: close | `references/step-10-close.md` | every unit is landed |
+| Another repo | `references/other-repo.md` | an issue or a unit belongs to another repo |
 
 ## Reporting
 
