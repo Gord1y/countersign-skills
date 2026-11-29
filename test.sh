@@ -40,6 +40,10 @@ for agent in "$root"/agents/*.md; do
   echo "$frontmatter" | grep -q '^model: ' || fail "agents/$name.md does not set a model"
   echo "$frontmatter" | grep -qE '^effort: (low|medium|high|xhigh|max)$' || fail "agents/$name.md does not set an effort of low, medium, high, xhigh or max"
   echo "$frontmatter" | grep -qE '^autoCompactWindow: [0-9]+$' || fail "agents/$name.md does not set autoCompactWindow as a plain integer of tokens"
+  echo "$frontmatter" | grep -qx 'omitClaudeMd: true' || fail "agents/$name.md does not set omitClaudeMd: true"
+  standing=$(awk '/^## Standing rules$/ { on = 1 } on && /^## / && !/^## Standing rules$/ { exit } on { print }' "$agent" | wc -c | tr -d ' ')
+  [ "$standing" -gt 0 ] || fail "agents/$name.md has no ## Standing rules section"
+  [ "$standing" -le 1229 ] || fail "agents/$name.md has a ## Standing rules section of $standing bytes, over 1229"
   if echo "$frontmatter" | grep -q '^skills: *[^ ]'; then
     fail "agents/$name.md lists its skills inline; write them as a YAML list so this test can check them"
   fi

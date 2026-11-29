@@ -15,7 +15,9 @@ settings merge, and what to expect when a run is unattended.
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills`, when that folder exists |
 
 It also links every file in `agents/` into `~/.claude/agents` (or `$CLAUDE_CONFIG_DIR/agents`), in
-both modes.
+both modes. Every agent sets `omitClaudeMd: true`: it starts without `CLAUDE.md` and the rules and
+carries its own `## Standing rules` section instead, and one that works in a repo reads that repo's
+`CLAUDE.md` or `AGENTS.md` first.
 
 A folder already at a skill's place is moved to `~/.config/countersign/skills/backups/<time>/`
 first, never deleted; the newest 5 runs' backups are kept. A link to a skill this repo no longer has
@@ -55,6 +57,11 @@ does not get):
 
 Both are generated files: edit `claude/CLAUDE.template.md` or the rules, then run `install.sh`
 again. A file that differs from what it would write is moved to the backup folder first.
+
+The rules hold only the lines every turn needs. The longer text of `responses`, `code`,
+`issues-found`, `tooling` and `safety` sits in `rules/reference/`, named by a path relative to
+`rules/`. Claude Code resolves it from the imported file's path; Codex and Antigravity get the
+short lines and no copy of `rules/reference/` in their generated file.
 
 ## Profile, additions and state
 
@@ -315,8 +322,8 @@ The aim: approve one plan, then subagents finish the work with no permission pro
 questions.
 
 - **Questions are settled before the run.**
-  - The orchestration rule and the `orchestrate` skill put every load-bearing decision to you up
-    front, at most four at a time.
+  - The `orchestrate` skill puts every load-bearing decision to you up front, at most four at a
+    time.
   - A builder (`agents/builder.md`) can't ask. It takes the stated default for a reversible call,
     and logs it.
 - **Prompts go away through two Claude Code features,** both turned on by `claude/settings.json`:
