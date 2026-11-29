@@ -106,6 +106,8 @@ grep -q '^## Code$' "$home/.codex/AGENTS.md" || fail "AGENTS.md does not expand 
 grep -q '^## Planning and orchestration$' "$home/.codex/AGENTS.md" || fail "AGENTS.md lacks the orchestration rule, which tells Codex to invoke orchestrate"
 grep -q '^## Memory$' "$home/.codex/AGENTS.md" && fail "AGENTS.md took the memory rule, which rules.tsv keeps for Claude Code"
 grep -q '^@' "$home/.codex/AGENTS.md" && fail "AGENTS.md kept an unexpanded import"
+grep -qF "\`$root/rules/reference/responses.md\`" "$home/.codex/AGENTS.md" || fail "AGENTS.md does not name the responses detail by its absolute path"
+grep -qF '`reference/' "$home/.codex/AGENTS.md" && fail "AGENTS.md kept a relative reference path"
 cut -f1 "$root/rules.tsv" | while read -r rule; do
   [ -f "$root/rules/$rule.md" ] || fail "rules.tsv lists $rule but rules/$rule.md is missing"
 done

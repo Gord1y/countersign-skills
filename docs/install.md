@@ -60,8 +60,9 @@ again. A file that differs from what it would write is moved to the backup folde
 
 The rules hold only the lines every turn needs. The longer text of `responses`, `code`,
 `issues-found`, `tooling` and `safety` sits in `rules/reference/`, named by a path relative to
-`rules/`. Claude Code resolves it from the imported file's path; Codex and Antigravity get the
-short lines and no copy of `rules/reference/` in their generated file.
+`rules/`. Claude Code resolves it from the imported file's path. Codex and Antigravity get the
+short lines and no copy of the longer text; their generated file names it by its absolute path in
+this repo's `rules/reference/`.
 
 ## Profile, additions and state
 

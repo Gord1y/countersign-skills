@@ -69,7 +69,7 @@ Codex gets its rules in a generated `~/.codex/AGENTS.md`, Antigravity in `~/.gem
 Neither reads `@` imports. The memory rule leans on Claude Code's auto memory, so it stays out of
 both, and the orchestration rule, which tells the agent to invoke `orchestrate`, goes to Codex but
 not to Antigravity. Both get the short rule lines only: the longer text in `rules/reference/` stays
-in this repo, named by a path relative to `rules/`. For Codex the installer also writes a managed block in
+in this repo, and the generated file names it by its absolute path in `rules/reference/`. For Codex the installer also writes a managed block in
 `~/.codex/config.toml` and hook entries in `~/.codex/hooks.json`.
 
 ## Skills
