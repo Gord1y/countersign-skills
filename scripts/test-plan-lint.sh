@@ -24,6 +24,9 @@ sample() {
   cat >"$1" <<'EOF'
 # Plan
 
+## Done when
+- a wrong password shows the error under the field
+
 ### Slice 01: feat(auth): add the login form
 - Scope: `src/auth/**`, `**/*.test.ts`
 - Sensitive: `package.json`: adds zod, Q1
@@ -55,6 +58,37 @@ sed 's|`src/auth/\*\*`|`../x`, `src/[ab].ts`|' "$work/valid.md" >"$work/bad-glob
 run check "$work/bad-glob.md"
 if [ "$status" -ne 1 ] || ! grep -q "bad glob ../x:" "$work/out" || ! grep -q "bad glob src/\[ab\].ts:" "$work/out"; then
   fail "bad globs were not refused: $status $(cat "$work/out")"
+fi
+
+grep -v -e '^## Done when' -e '^- a wrong password' "$work/valid.md" >"$work/no-done.md"
+run check "$work/no-done.md"
+if [ "$status" -ne 1 ] || ! grep -q "no Done when section" "$work/out"; then
+  fail "a plan without Done when was not refused: $status $(cat "$work/out")"
+fi
+
+grep -v '^- a wrong password' "$work/valid.md" >"$work/empty-done.md"
+run check "$work/empty-done.md"
+if [ "$status" -ne 1 ] || ! grep -q "Done when section is empty" "$work/out"; then
+  fail "an empty Done when was not refused: $status $(cat "$work/out")"
+fi
+
+cp "$work/valid.md" "$work/blocked.md"
+printf '\n### Slice 02: feat(auth): add the logout button\n- Scope: `src/logout/**`\n- Delivers: a user can sign out\n- Blocked by: Slice 01\n- Acceptance: a\n- Evidence: b\n- Out of scope: c\n' >>"$work/blocked.md"
+run check "$work/blocked.md"
+if [ "$status" -ne 0 ] || ! grep -qx "plan-lint: ok, 2 slices" "$work/out"; then
+  fail "a valid Blocked by and Delivers were refused: $status $(cat "$work/out")"
+fi
+
+sed 's/Blocked by: Slice 01/Blocked by: Slice 09/' "$work/blocked.md" >"$work/blocked-unknown.md"
+run check "$work/blocked-unknown.md"
+if [ "$status" -ne 1 ] || ! grep -q "Blocked by names unknown Slice 09" "$work/out"; then
+  fail "an unknown Blocked by id was not refused: $status $(cat "$work/out")"
+fi
+
+sed 's/Blocked by: Slice 01/Blocked by: 01/' "$work/blocked.md" >"$work/blocked-form.md"
+run check "$work/blocked-form.md"
+if [ "$status" -ne 1 ] || ! grep -q "bad Blocked by" "$work/out"; then
+  fail "a malformed Blocked by was not refused: $status $(cat "$work/out")"
 fi
 
 run check "$work/missing.md"
@@ -259,7 +293,7 @@ if [ "$status" -ne 2 ] || ! grep -q "fence runs inside the checkout" "$work/out"
   fail "fence outside git was not refused: $status $(cat "$work/out")"
 fi
 
-printf '# Plan\n\n### Slice 01: feat: globs\n- Scope: `a?.ts`, `src/**/x.ts`, `**`, `a+b.ts`\n' >"$work/globs.md"
+printf '# Plan\n\n## Done when\n- globs work\n\n### Slice 01: feat: globs\n- Scope: `a?.ts`, `src/**/x.ts`, `**`, `a+b.ts`\n' >"$work/globs.md"
 printf -- '- Acceptance: a\n- Evidence: b\n- Out of scope: c\n' >>"$work/globs.md"
 run approve "$work/globs.md"
 run_in "$work/repo" fence "$work/globs.md" 01

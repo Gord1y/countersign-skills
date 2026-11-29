@@ -77,5 +77,5 @@ landed commit had rewritten. That is why every hand-back still checks the base.
   plan file carries the decisions alone, and it survives a `/clear`.
 - A decider subagent was rejected: subagents can't ask the user, so its questions would pass
   through the main session, and the research would be paid twice.
-- 20 landed units per session keeps a run's context bounded without splitting a PR before its
-  work is done.
+- A handoff at about 150K tokens of context keeps a run's context bounded without splitting a PR
+  before its work is done.

@@ -38,8 +38,7 @@ commit, then `remove-worktree` by bare name. The scripts are in
 1. The first output line is `Goal: <one sentence, your words>. Playbook: <name>.`
 2. The first matching row wins.
 3. Copy `playbooks/<name>.md` into the todo list (TodoWrite, or Codex's plan tool).
-4. Two rows with different steps: attended, ask once and recommend one; unattended, take the
-   first and log a `call` row.
+4. Two rows with different steps: take the first and log a `call` row, attended or not.
 
 | Playbook | Signals |
 | --- | --- |
@@ -61,10 +60,12 @@ Each playbook names these steps in this order and adds its own delta.
 - **restate**: Step 0's line.
 - **research**: `references/planning.md` Step 1; read `docs/knowledge/index.md` first and put its
   path in every spawn.
-- **grill**: every open question at once, each with options and a recommended answer.
+- **grill**: every open question in one round, each with options and a recommended answer; the
+  last form carries the reversible calls, the landing route and the approval.
 - **slice**: vertical, prefactor first, expand then contract, blockers first, at most 400 lines
   each, stacked PRs past one.
-- **approve**: `plan-lint check`, the user's yes, `plan-lint approve`, and no question after it.
+- **approve**: `plan-lint check`, the user's yes, `plan-lint approve`, then build in the same
+  session; no question re-opens the plan.
   One slice with no load-bearing question skips the plan.
 - **build**: per When this engages; fence each batch (`references/orchestrator-mode.md` Step 6).
 - **knowledge**: `repo-knowledge` "Update and lint" for touched paths, before prove so the gate
@@ -104,8 +105,9 @@ to close: `references/orchestrator-mode.md`. Read the second in orchestrator mod
 ## Reporting
 
 One or two lines in the terminal as each unit lands. One closing summary at the end, in the
-session's summary convention. It reads the decision log: each `parked` row is a ❓, each
-`deviation` a ⚠️, and the `call` rows are one line with the file's path. It also lists every
+session's summary convention, naming slices by heading. It reads the decision log: each
+`parked` row is a ❓, each `deviation` a ⚠️, and the `call` rows are one line with the file's
+path. It also lists every
 agent's "Calls made", the QA verdict with each FAIL and BLOCKED case, and the commands only the
 user can run. It ends with the path of the walkthrough (of the QA report when the walkthrough is
 off), or with the check the user should do when QA was skipped. Never an artifact page, unless

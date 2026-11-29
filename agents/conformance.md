@@ -31,6 +31,7 @@ commit messages and a "Why": then the unit text is the criterion.
    **unplanned**.
 
 A blocker needs a run (the command and its output) or a `file:line`. Without either, drop it.
+Block only on a failing run or a bug a user hits; a defect already on the base gets one line, not a block.
 Never infer a pass from a builder's or author's claim.
 
 Report at most 30 lines, no emoji. First the verdict: `conforms`, or `draft` when any item is

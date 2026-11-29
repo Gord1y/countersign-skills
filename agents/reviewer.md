@@ -26,6 +26,8 @@ Read the brief only for the unit's intent and scope. Check the preloaded `thorou
 instructions over that scope. Do not judge whether the change matches the plan: the `conformance`
 agent does that.
 
+Block only on a failing run or a bug a user hits; a defect already on the base gets one line, not a block.
+
 Report at most 20 lines, no emoji: a verdict (`land` or `fix first`), then one line per finding
 with `file:line`, its severity and the fix. Findings only: no praise, no summary of the diff.
 Last, "Calls made": each choice your prompt left open, one line each, or `none`.

@@ -34,6 +34,8 @@ stop a running agent. Then note why and re-brief a smaller unit.
 
 ## A failed unit
 
-**One corrected retry, then park it.** The respawn's brief names exactly what went wrong and fixes
-the fact the builder got wrong. A second failure parks the unit with both attempts in the closing
-summary. Don't finish it yourself, don't retry a third time; the other units still land.
+**One corrected retry, then park it.** The retry is a fresh agent with the brief plus the prior
+hand-back, and the brief names exactly what went wrong and fixes the fact the builder got wrong.
+A second failure parks the unit with both attempts in the closing summary. Don't finish it
+yourself, don't retry a third time; the other units still land. The top tier is never automatic:
+only after two failed runs may the user rerun a parked unit on it.
