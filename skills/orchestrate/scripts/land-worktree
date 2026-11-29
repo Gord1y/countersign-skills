@@ -107,7 +107,7 @@ main() {
   if [ "$ported" = 1 ]; then
     refused=$(while IFS= read -r path; do
       if [ -f "$worktree/$path" ] && [ ! -L "$worktree/$path" ]; then
-        if [ -n "$(git status --porcelain -- "$path")" ] || [ -z "$(git log -1 --format=%H "$base..HEAD" -- "$path")" ]; then
+        if [ -n "$(git status --porcelain -- "$path" 2>/dev/null)" ] || [ -z "$(git log -1 --format=%H "$base..HEAD" -- "$path")" ]; then
           echo "not committed here since $base: $path"
         fi
       fi
@@ -154,7 +154,7 @@ main() {
   blocked=$(while IFS= read -r path; do
     if ! git diff --quiet "$base" HEAD -- "$path"; then
       echo "changed on this branch since $base: $path"
-    elif [ -n "$(git status --porcelain -- "$path")" ]; then
+    elif [ -n "$(git status --porcelain -- "$path" 2>/dev/null)" ]; then
       echo "uncommitted in this checkout: $path"
     fi
   done <"$todo")
