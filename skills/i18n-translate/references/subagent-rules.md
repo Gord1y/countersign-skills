@@ -39,6 +39,12 @@ Read this first. It applies to every locale file you write.
 - Never use the English value as a placeholder. An untranslated value byte-identical to English is
   exactly what the identical-value check fails on.
 
+## Reading
+
+Read a locale file under 8 KB whole. For a larger one, read only the parent objects of your keys
+with `jq 'getpath(<key path>)'`. Need a glossary term the prompt did not quote? Run `grep -n` for
+it and read those lines, never the whole glossary.
+
 ## Gates
 
 Never run `gate`. The orchestrator gates once after every locale lands.

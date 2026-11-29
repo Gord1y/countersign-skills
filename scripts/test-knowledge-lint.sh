@@ -90,10 +90,10 @@ Decisions: [docs/adr/](../adr/).
 
 ## Nodes
 
-| Node | Title |
-| --- | --- |
-| [billing](../features/billing.md) | Billing |
-| [invoices](../features/invoices.md) | Invoices |
+| Node | Title | Bytes |
+| --- | --- | --- |
+| [billing](../features/billing.md) | Billing | 155 |
+| [invoices](../features/invoices.md) | Invoices | 192 |
 EOF
 
 fixture clean
@@ -161,6 +161,12 @@ node billing Billing 'src/billing/b.ts' '' ''
 lint
 expect "case 5 stale index" 1 "docs/knowledge/index.md is out of date; run scripts/knowledge-lint.sh --write"
 [ "$(cat "$dir/docs/knowledge/index.md")" = "$before" ] || fail "case 5: a plain run changed the index"
+
+fixture grown
+lint --write
+printf 'One more line. %s.\n' "$stamp" >>"$dir/docs/features/billing.md"
+lint
+expect "case 5b node size change" 1 "docs/knowledge/index.md is out of date; run scripts/knowledge-lint.sh --write"
 
 fixture ghost
 node invoices Invoices 'src/invoices/**' ghost docs/adr/0001-numbering.md

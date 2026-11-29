@@ -39,6 +39,9 @@ docs/
 scripts/knowledge-lint.sh     the drift lint, copied from this skill's scripts/ folder
 ```
 
+The index's Nodes table lists each node's size in bytes. Open a node over 4,000 bytes by its
+headings first (`grep -n '^#' <node>`), then read only the sections that matter.
+
 ## A node
 
 ```
