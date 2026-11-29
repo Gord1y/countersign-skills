@@ -46,8 +46,9 @@ It installs from the default branch, `main`, which moves only at releases. `orch
 works this way: it carries `land-worktree` and `remove-worktree` in its own `scripts/`, and
 builds each unit in the main session when no `builder` agent is installed.
 
-**3. Countersign.** Planned for Countersign 0.3.0, not released yet. Its Skills pane will download
-a pinned release, verify its `.sha256`, and list `catalog.json`.
+**3. Countersign.** Since 0.3.0, Countersign's Settings has a Skills group. It reads this install's
+state folder, `catalog.json` and the agents' skills folders to show what is installed. It downloads
+nothing.
 
 Where everything lands, how copies and settings merge, backups and unattended runs are in
 [docs/install.md](docs/install.md).
