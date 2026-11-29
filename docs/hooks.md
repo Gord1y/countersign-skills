@@ -570,7 +570,39 @@ limit. A repeat full read passes.`
 State is one file per path under `${TMPDIR:-/tmp}/countersign-reread/<cksum of session_id and
 agent_id>/`. It holds the content `cksum` and whether a denial was given for it. A subagent has its
 own folder, so its first full read of a file the main session read passes. Context compaction drops
-what the model read, so a SessionStart hook (slice 07) clears the session's folder on compact.
+what the model read, so the [session-state](#session-state) hook clears the session's main folder on
+compact and clear.
 
 Limits. The policy cannot see content that left the context by other means. A write to the file
 through the shell changes the `cksum`, so the next read passes.
+
+### session-state
+
+`bin/session-state` is a Claude `SessionStart` hook, not a policy: it runs outside `bin/harness-hook`
+and has no neutral event. It reads the payload (`cwd`, `session_id`, `source`) and prints one block
+into the session's context, so no handoff needs to carry git state:
+
+```
+Git state at session start:
+branch: main...origin/main [ahead 1]
+staged 0, unstaged 2, untracked 30
+paths: a.txt, b.txt, c.txt, d.txt, e.txt and 27 more
+worktrees 4: /repo, /repo-wt-1, /repo-wt-2 and 1 more
+stashes 2
+```
+
+Rules:
+
+- Outside a git work tree it prints nothing and exits 0. Without `jq` it does the same.
+- The block is about 300 bytes and never more than 600: the output is cut at 600 bytes. Lists
+  show five paths and three worktrees, each path shortened to 40 characters from the left, then
+  `and N more`.
+- It prints counts, branch, upstream and paths only. It never prints file contents or a remote URL.
+- On `source` `compact` or `clear` it removes the session's main re-read folder (see
+  [reread](#reread)) before it prints. It removes nothing else.
+- Claude only. Codex keeps its own hooks and gets no `SessionStart` entry.
+
+Limit. The re-read folder name is a `cksum` of the session id and the agent id, so a hook that
+knows only the session id can compute the main session's folder (empty agent id) and none of a
+subagent's. Subagent folders stay until the temporary folder is cleaned. A subagent has its own
+context, which a main-session compaction does not touch.
