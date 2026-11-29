@@ -3,7 +3,7 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
-usage='usage: gate (runs the "gate:" line under "## Gates" in CLAUDE.md or AGENTS.md at the repo root, then stamps the working tree)'
+usage='usage: gate (runs the "gate:" line under "## Gates" in CLAUDE.md or AGENTS.md at the repo root, or a scoped gate `glob`: line when every changed path matches it, then stamps the working tree)'
 
 if [ $# -gt 0 ]; then
   case $1 in
@@ -61,6 +61,84 @@ gate_line() {
       sub(/[[:space:]]+$/, "", line)
       print line
       exit
+    }'
+}
+
+scoped_choice() {
+  tr -d '\r' <"$1" | awk -v pathsfile="$2" '
+    function pattern(g,   n, i, c, out, body, tail) {
+      if (g == "**") return "^.*$"
+      tail = ""
+      body = g
+      n = length(g)
+      if (n > 3 && substr(g, n - 2) == "/**") {
+        body = substr(g, 1, n - 3)
+        tail = "(/.*)?"
+      }
+      out = ""
+      n = length(body)
+      for (i = 1; i <= n; i++) {
+        c = substr(body, i, 1)
+        if ((i == 1 || substr(body, i - 1, 1) == "/") && substr(body, i, 3) == "**/") {
+          out = out "(.*/)?"
+          i += 2
+        } else if (c == "*") {
+          out = out "[^/]*"
+        } else if (c == "?") {
+          out = out "[^/]"
+        } else if (index(".+()|^$[]{}\\", c) > 0) {
+          out = out "\\" c
+        } else {
+          out = out c
+        }
+      }
+      return "^" out tail "$"
+    }
+    BEGIN {
+      while ((getline line < pathsfile) > 0) paths[++path_count] = line
+    }
+    /^```/ { fence = !fence; next }
+    fence { next }
+    /^## / { in_gates = ($0 ~ /^## Gates[[:space:]]*$/); next }
+    /^# / { in_gates = 0; next }
+    in_gates && /^gate[[:space:]]+`/ {
+      rest = substr($0, 5)
+      glob_count = 0
+      display = ""
+      well_formed = 1
+      while (1) {
+        sub(/^[[:space:]]+/, "", rest)
+        first = substr(rest, 1, 1)
+        if (first == "`") {
+          rest = substr(rest, 2)
+          close_at = index(rest, "`")
+          if (close_at <= 1) { well_formed = 0; break }
+          glob = substr(rest, 1, close_at - 1)
+          rest = substr(rest, close_at + 1)
+          regex[++glob_count] = pattern(glob)
+          if (display != "") display = display ", "
+          display = display glob
+        } else if (first == ":") {
+          rest = substr(rest, 2)
+          break
+        } else {
+          well_formed = 0
+          break
+        }
+      }
+      sub(/^[[:space:]]+/, "", rest)
+      sub(/[[:space:]]+$/, "", rest)
+      if (!well_formed || glob_count == 0 || rest == "") next
+      covered = 1
+      for (i = 1; i <= path_count && covered; i++) {
+        hit = 0
+        for (j = 1; j <= glob_count && !hit; j++) if (paths[i] ~ regex[j]) hit = 1
+        if (!hit) covered = 0
+      }
+      if (covered) {
+        printf "%s\t%s\n", display, rest
+        exit
+      }
     }'
 }
 
@@ -191,6 +269,31 @@ fi
 if ! before=$(tree_hash); then
   echo "gate: could not hash the working tree" >&2
   exit 2
+fi
+
+scoped_base=
+if [ -n "$instruction_file" ]; then
+  for candidate in $(git -C "$top" rev-list --first-parent -n 10 HEAD 2>/dev/null); do
+    candidate_tree=$(git -C "$top" rev-parse "$candidate^{tree}" 2>/dev/null) || break
+    if [ -f "$common/countersign/gate/$candidate_tree" ]; then
+      scoped_base=$candidate_tree
+      break
+    fi
+  done
+fi
+if [ -n "$scoped_base" ]; then
+  paths_file=$git_dir/countersign/gate.paths
+  if git -C "$top" -c core.quotepath=false diff-tree -r --name-only --no-renames "$scoped_base" "$before" >"$paths_file" 2>/dev/null &&
+    [ -s "$paths_file" ]; then
+    scoped_choice_line=$(scoped_choice "$instruction_file" "$paths_file")
+    if [ -n "$scoped_choice_line" ]; then
+      tab=$(printf '\t')
+      scoped_count=$(wc -l <"$paths_file" | tr -d ' ')
+      command=${scoped_choice_line#*"$tab"}
+      echo "gate: scoped run (${scoped_choice_line%%"$tab"*}), $scoped_count changed paths since stamped tree $(printf '%s' "$scoped_base" | cut -c1-12)"
+    fi
+  fi
+  rm -f "$paths_file"
 fi
 
 echo "gate: running $command"

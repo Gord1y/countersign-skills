@@ -349,6 +349,22 @@ through `sh -c`, prints the last 60 lines of its output, and keeps the full outp
 An exit 4 means the gate writes files that are neither ignored nor committed. Ignore or commit them,
 then run `gate` again.
 
+#### Scoped gate lines
+
+A repo may add scoped lines under `## Gates`, before or after the plain `gate:` line, in the form
+``gate `<glob>` [`<glob>`...]: <command>``. When every path that changed since the base tree matches
+one of a scoped line's globs, `bin/gate` runs that line's command instead of the full one and still
+stamps the tree. A catalog-only diff can skip the full gate because the full gate already passed on
+the base tree and nothing outside the scoped check's reach changed. The base tree is the tree of the
+first commit, walking `git rev-list --first-parent -n 10 HEAD`, that has a stamp. In a glob, `*` and
+`?` stay inside one path segment and `**` matches any depth, as in the plan fences. The first scoped
+line in file order that covers every changed path wins. The full line runs when no commit in the walk
+is stamped, when there is no diff, when git fails, when no scoped line covers the diff, or when a
+scoped line is malformed (no closing backtick, no glob or an empty command; such a line is ignored).
+The plain `gate:` line stays required. `bin/gate` prints `gate: scoped run (<globs>), <N> changed
+paths since stamped tree <12 characters>` before `gate: running <command>`. The Stop hook checks
+stamps by tree hash only, so it accepts a tree stamped by a scoped run.
+
 #### The tree lock
 
 One `gate` runs per working tree at a time. A gate takes the lock `<git-dir>/countersign/gate.lock`
