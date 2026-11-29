@@ -326,6 +326,29 @@ the body file named by `-F`, `--body-file` or `--body-file=` (relative to `cwd`,
 When denied, add a `## Walkthrough` section with the screenshots, or a link to a walkthrough that
 shows them (the `walkthrough` skill builds one), then create the PR again.
 
+### tests
+
+`hooks/policy/tests.sh` denies a full test suite run outside `gate`. A full suite started by hand
+bypasses `gate`'s tree lock and machine-wide slots, so several builders each start one and the
+machine stalls. The policy acts on `shell` calls only, and only in a repo whose `CLAUDE.md` (or
+`AGENTS.md`, when there is no `CLAUDE.md`) has a `gate:` line under `## Gates`. A repo with no gate
+line, and a directory outside git, are allowed, since there is nothing to point at.
+
+Each command segment (split on `;`, `&&`, `||`, `|` and newlines) is read after its leading
+`VAR=value` words and `env`. The policy denies a runner with no target: `vitest`, `jest`,
+`npx vitest|jest`, `pnpm [exec|dlx] vitest|jest`, `pnpm|npm|yarn|bun [run] test`, `npm t` and
+`yarn vitest`. A `--filter <x>` or `-C <dir>` before the runner is skipped.
+
+After the runner, `run`, `watch`, `--` and any word starting with `-` are not targets, and neither is
+the value of `--project`, `-c` or `--config`. A file, a folder, a name filter or a `-t` or
+`--testNamePattern` value is a target.
+
+When denied, run `gate`. To run one test for a single call, name a test file or pass `-t`, as in
+`vitest run src/a.test.ts`.
+
+Limits. The policy is a parse of one command string, not a shell. A runner inside `sh -c`, a script
+in `package.json` that calls the runner, and a `test:unit` style script name are not seen.
+
 ### gate
 
 `bin/gate` runs the repo's own gates and stamps the exact working tree it checked.
