@@ -39,6 +39,26 @@ case $state in
     change src/App.tsx
     printf '## Walkthrough\n\n![home, light](https://example.com/a.png)\n' >body.md
     ;;
+  ui-body-refused)
+    start
+    change src/App.tsx
+    printf '## Walkthrough\n\nNo walkthrough needed, ticket https://example.com/t/1\n' >body.md
+    ;;
+  ui-body-refused-link)
+    start
+    change src/App.tsx
+    printf '## Walkthrough\n\nNot needed ![a](https://example.com/a.png)\n' >body.md
+    ;;
+  ui-body-link-only)
+    start
+    change src/App.tsx
+    printf '## Walkthrough\n\nSee [the walkthrough](docs/walkthrough.md)\n' >body.md
+    ;;
+  ui-body-link-after-heading)
+    start
+    change src/App.tsx
+    printf '## Walkthrough\n\nSoon\n\n## Notes\n\n![a](https://example.com/a.png)\n' >body.md
+    ;;
   ui-body-bare)
     start
     change src/App.tsx

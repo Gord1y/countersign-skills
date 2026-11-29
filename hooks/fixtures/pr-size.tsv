@@ -11,3 +11,7 @@ large-denied	pre_tool	shell	gh pr create --fill	large	deny
 source-locale-denied	pre_tool	shell	gh pr create --fill	source-locale-heavy	deny
 push-then-create-denied	pre_tool	shell	git push -u origin feat-x && gh pr create --fill	large	deny
 base-staging-default-denied	pre_tool	shell	gh pr create --fill	base-staging	deny
+size-short-repo-flag-denied	pre_tool	shell	gh -R o/r pr create --fill	large	deny
+size-long-repo-flag-denied	pre_tool	shell	gh --repo o/r pr create --fill	large	deny
+size-repo-equals-flag-denied	pre_tool	shell	gh --repo=o/r pr create --fill	large	deny
+size-repo-flag-small-allowed	pre_tool	shell	gh -R o/r pr create --fill	small	allow

@@ -247,7 +247,8 @@ remote.
 base. It counts added plus deleted lines from `git diff --numstat <base>...<head>`. The base is
 `--base`, else the remote default branch, else `main`, and `origin/<base>` is preferred when it
 exists. The head is `--head`, else the current branch. A command that cannot be resolved to a diff
-is allowed.
+is allowed. The command may carry `-R <x>`, `--repo <x>` or `--repo=<x>` before `pr create`. A PR
+opened through an MCP tool never runs `gh` and is not seen, a known gap.
 
 Excluded from the count, because they are produced or translated, not reviewed line by line:
 lockfiles (any file name containing `lock`), paths with a `generated`, `dist` or `__generated__`
@@ -321,12 +322,17 @@ or `.html`, under any path, found with `git diff --name-only <base>...<head>`. T
 resolve as in `pr-size`, and a command that cannot be resolved to a diff is allowed. Unlike
 `pr-size`, a promotion head is not exempt.
 
-A walkthrough is a section: a line containing `walkthrough` (any case) opens it, a line starting
-with `#` closes it, and an open line with an `http://` or `https://` URL passes. So
-`Walkthrough: <url>` passes, and so does a `## Walkthrough` heading over screenshot lines, which is
-the record of every changed state in light and dark. The test reads the whole command text, then
-the body file named by `-F`, `--body-file` or `--body-file=` (relative to `cwd`, `-` skipped).
-`--fill` alone never passes on a UI change.
+A walkthrough is a section: a `## Walkthrough` heading (any level from `##`, any case) opens it, and
+the next heading closes it. The section passes when it holds an image link `![...](...)` or a link
+whose target ends in `walkthrough.md`, `.png`, `.gif`, `.mp4` or `.webm`. A section whose text says
+"no walkthrough" or "not needed" is refused even with a link, and a link under a later heading does
+not count. A bare URL or a `Walkthrough: <url>` line no longer passes. The test reads the whole
+command text, then the body file named by `-F`, `--body-file` or `--body-file=` (relative to `cwd`,
+`-` skipped). `--fill` alone never passes on a UI change.
+
+Both this policy and `pr-size` accept the `gh` global repository flags before `pr create`: `-R <x>`,
+`--repo <x>` and `--repo=<x>`. A PR opened through an MCP tool never runs `gh`, so neither policy
+sees it. That is a known gap.
 
 When denied, add a `## Walkthrough` section with the screenshots, or a link to a walkthrough that
 shows them (the `walkthrough` skill builds one), then create the PR again.
