@@ -86,14 +86,18 @@ event=$(printf '%s' "$adapted" | jq -c '
     | "/" + join("/");
   (.cwd | text) as $cwd
   | select((.event | IN("pre_tool", "stop")) and ($cwd | startswith("/")))
+  | ([.paths[]? | select(type == "string" and . != "")
+      | (if startswith("/") then . else $cwd + "/" + . end) | lexical] | unique) as $absolute
   | {
       provider: (.provider | text),
       event: .event,
-      tool: (if (.tool | IN("shell", "edit", "other", "none")) then .tool else "other" end),
+      tool: (if (.tool | IN("shell", "edit", "read", "other", "none")) then .tool else "other" end),
       tool_name: (.tool_name | text),
       command: (.command | text),
-      paths: ([.paths[]? | select(type == "string" and . != "")
-        | (if startswith("/") then . else $cwd + "/" + . end) | lexical] | unique),
+      paths: (if .tool == "read" then [] else $absolute end),
+      read: (if .tool == "read" then $absolute else [] end),
+      ranged: (.ranged == true),
+      agent_id: (.agent_id | text),
       cwd: $cwd,
       session_id: (.session_id | text),
       subagent: (.subagent == true),

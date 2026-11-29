@@ -1,0 +1,11 @@
+case	event	tool	input	setup	expect
+first-full-read-allowed	pre_tool	read	big.txt	big-file	allow
+second-full-read-denied	pre_tool	read	big.txt big.txt	big-file	deny
+third-full-read-allowed	pre_tool	read	big.txt big.txt big.txt	big-file	allow
+ranged-second-read-allowed	pre_tool	read	big.txt big.txt:ranged	big-file	allow
+small-file-read-twice-allowed	pre_tool	read	small.txt small.txt	small-file	allow
+changed-file-allowed	pre_tool	read	big.txt big.txt:change	big-file	allow
+other-agent-allowed	pre_tool	read	big.txt big.txt:agent=a1	big-file	allow
+same-agent-second-read-denied	pre_tool	read	big.txt:agent=a1 big.txt:agent=a1	big-file	deny
+missing-file-allowed	pre_tool	read	absent.txt absent.txt	-	allow
+codex-shell-allowed	pre_tool	shell	cat big.txt	big-file	allow

@@ -38,17 +38,22 @@ One JSON object. Every key is always present, as `""`, `[]` or `false` when it h
 | --- | --- | --- |
 | `provider` | `claude` or `codex` | Who sent it |
 | `event` | `pre_tool` or `stop` | `SubagentStop` is a `stop` with `subagent` true |
-| `tool` | `shell`, `edit`, `other`, `none` | `none` for a stop |
+| `tool` | `shell`, `edit`, `read`, `other`, `none` | `none` for a stop |
 | `tool_name` | string | The provider's raw tool name |
 | `command` | string | The shell command, `""` for other tools |
-| `paths` | array of absolute strings | Files an edit writes |
+| `paths` | array of absolute strings | Files an edit writes. Empty for a `read`, so the write fences never see a read |
+| `read` | array of absolute strings | The file a `read` reads, `[]` for other tools |
+| `ranged` | boolean | A `read` that carries `offset`, `limit` or `pages` |
+| `agent_id` | string | The subagent that made the call, `""` for the main session |
 | `cwd` | absolute string | The session's directory. An event without one is ignored |
 | `session_id` | string | The provider's session id |
 | `subagent` | boolean | The stop comes from a subagent |
 | `stop_hook_active` | boolean | A stop hook already blocked this stop chain |
 
 Claude: `Bash` is `shell` (`tool_input.command`). `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are
-`edit` (`tool_input.file_path`, or `notebook_path`). Any other tool is `other`.
+`edit` (`tool_input.file_path`, or `notebook_path`). `Read` is `read` (`tool_input.file_path`, with
+`ranged` true when `offset`, `limit` or `pages` is present). `agent_id` comes from the payload,
+which Claude sends on a subagent's tool calls. Any other tool is `other`. Codex has no `read` tool.
 
 Codex: `Bash` is `shell` (`tool_input.command`, joined with spaces when it is an array).
 `apply_patch` is `edit`, and `tool_input.command` holds the patch: the paths come from its
@@ -540,3 +545,32 @@ every agent worktree is left to `write`.
   scope file itself; the sandbox is the floor.
 - The main checkout is never fenced, so a path there is judged by `write` alone, from any session.
 - Route-handler types are not globbable. The conformance review covers them.
+
+### reread
+
+`hooks/policy/reread.sh` denies a second full read of a file that has not changed. A re-read of
+unchanged content adds nothing to the context: the model has it, or can ask for a range. Measured
+over 1,868 `Read` calls, 845 (45%) re-read a file already read in the same session. The policy acts
+on Claude `Read` calls only (`tool` is `read`); Codex has no such tool.
+
+Passes:
+
+- The first full read of a file.
+- A read with `offset`, `limit` or `pages` (`ranged` true), always.
+- A file under 2,000 bytes, a missing file and a directory.
+- A file whose content changed since the last full read (its `cksum` differs). The count starts
+  over.
+- A call with no session id. The policy writes nothing then.
+- The third full read of the same unchanged file. The denial is given once per version.
+
+Denies the second full read of an unchanged file, with: `reread denied: <path> is unchanged since
+your full read earlier in this session. Use the content you have, or read a range with offset and
+limit. A repeat full read passes.`
+
+State is one file per path under `${TMPDIR:-/tmp}/countersign-reread/<cksum of session_id and
+agent_id>/`. It holds the content `cksum` and whether a denial was given for it. A subagent has its
+own folder, so its first full read of a file the main session read passes. Context compaction drops
+what the model read, so a SessionStart hook (slice 07) clears the session's folder on compact.
+
+Limits. The policy cannot see content that left the context by other means. A write to the file
+through the shell changes the `cksum`, so the next read passes.

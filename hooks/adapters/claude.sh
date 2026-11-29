@@ -12,6 +12,8 @@ jq -c '
     cwd: (.cwd // ""),
     session_id: (.session_id // ""),
     subagent: false,
+    ranged: false,
+    agent_id: (.agent_id // ""),
     stop_hook_active: (.stop_hook_active == true)
   };
   (.tool_name // "") as $name
@@ -22,6 +24,9 @@ jq -c '
           .tool = "shell" | .command = ($input.command // "")
         elif ($name | IN("Edit", "Write", "MultiEdit", "NotebookEdit")) then
           .tool = "edit" | .paths = [($input.file_path // $input.notebook_path // empty)]
+        elif $name == "Read" then
+          .tool = "read" | .paths = [($input.file_path // empty)]
+          | .ranged = ($input | has("offset") or has("limit") or has("pages"))
         else
           .tool = "other"
         end
