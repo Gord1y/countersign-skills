@@ -3,12 +3,12 @@
   "skills": [
     {
       "name": "orchestrate",
-      "version": "2.4.1",
+      "version": "2.5.0",
       "agents": [
         "claude",
         "codex"
       ],
-      "description": "Route every task to one playbook (feature, bug-fix, refactor, investigation, prototype, UI change, release, PR triage, knowledge, unattended run); at 3+ commits, brief builders.",
+      "description": "Route every task to one playbook (feature, bug-fix, refactor, investigation, prototype, UI change, i18n, release, PR triage, knowledge, unattended run); at 3+ commits, brief builders.",
       "whenToUse": "Use for every task that changes, investigates or ships code: a feature, a bug, a refactor, how or why code works, a spike, a UI change, a release, a PR link or its findings, a knowledge-graph update, an unattended run. Not for a question answered without the repo.",
       "invocation": "model",
       "path": "skills/orchestrate"
@@ -117,7 +117,7 @@
     },
     {
       "name": "thorough-diff-review",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "agents": [
         "claude",
         "codex",
@@ -218,7 +218,7 @@
     },
     {
       "name": "repo-knowledge",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "agents": [
         "claude",
         "codex",

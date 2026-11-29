@@ -151,19 +151,22 @@ row in the run's decision log instead.
    CLAUDE.md and AGENTS.md line, then `ci: run the knowledge lint` for the script and the gate
    and CI steps. Never push.
 
+A release runs the script check: `cmp scripts/knowledge-lint.sh
+<this folder>/scripts/knowledge-lint.sh`. When they differ, show the diff and offer to replace the
+repo's copy; the user decides. In a run, put the diff in the closing summary instead.
+
 ## Update and lint
 
 1. Run `scripts/knowledge-lint.sh` and fix what it reports.
-2. For each node and each of its `code` globs, list what changed since the node's stamp:
+2. Visit only the nodes with a `code` glob that matches a path in the changed path list, when one
+   is given; with none, visit every node. For each node and each of its `code` globs, list what
+   changed since the node's stamp:
    `git log --oneline <stamp sha>..HEAD -- ':(glob)<glob>'`. Git's glob does not read `{a,b}`;
    run one command per alternative. A sha that git does not know (`git cat-file -e <sha>` fails)
    marks the node stale.
 3. Re-read each stale or uncovered area as in Readers. Refresh the claims that changed, add the
    nodes for new areas, retire the nodes for deleted ones, and restamp only what you checked.
-4. Compare the repo's script with this skill's: `cmp scripts/knowledge-lint.sh
-   <this folder>/scripts/knowledge-lint.sh`. When they differ, show the diff and offer to replace
-   the repo's copy; the user decides. In a run, put the diff in the closing summary instead.
-5. Run `scripts/knowledge-lint.sh --write`, then `scripts/knowledge-lint.sh` until it prints
+4. Run `scripts/knowledge-lint.sh --write`, then `scripts/knowledge-lint.sh` until it prints
    `ok`. Make one commit, `docs(knowledge): refresh the nodes`.
 
 ## Rules

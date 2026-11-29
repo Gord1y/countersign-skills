@@ -84,6 +84,9 @@ For a risky diff, a **Safe because** line: the fact and the ladder step it reach
 
 ## 7. Verify gate (before calling the change done)
 
+- When every changed path is a translation catalog, run only the translation check, plus the
+  generate command if a namespace or key was added. Skip the full check, unit tests and e2e.
+  Any other diff takes the rest of this section.
 - Run the full check command. Every stage must pass; a single red stage is a red gate.
 - Run the unit test command. A changed component whose spec no longer covers its states is not done.
 - If the diff touches translation catalogs, run the translation check too; it may be a separate

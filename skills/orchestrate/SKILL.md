@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Route every task to one playbook (feature, bug-fix, refactor, investigation, prototype, UI change, release, PR triage, knowledge, unattended run); at 3+ commits, brief builders."
+description: "Route every task to one playbook (feature, bug-fix, refactor, investigation, prototype, UI change, i18n, release, PR triage, knowledge, unattended run); at 3+ commits, brief builders."
 when_to_use: "Use for every task that changes, investigates or ships code: a feature, a bug, a refactor, how or why code works, a spike, a UI change, a release, a PR link or its findings, a knowledge-graph update, an unattended run. Not for a question answered without the repo."
 ---
 
@@ -45,12 +45,13 @@ commit, then `remove-worktree` by bare name. The scripts are in
 | `autonomous-run` | started unattended: a scheduled or delegated thread, a task marked ready for an agent, "run it without me" |
 | `pr-triage` | a bare PR link, review findings or failing checks on a PR |
 | `release` | cut, prepare or ship a release; a release note; a promotion or hotfix PR |
+| `copy-or-i18n` | translate, add or reword strings where every change is inside the message catalogs (the locale or messages folders) |
 | `investigation` | how, why, is it safe, what breaks, about this code or system; ends in a report |
 | `prototype` | a spike, a proof of concept, "try whether"; throwaway |
 | `knowledge-update` | refresh or bootstrap the knowledge graph, a glossary entry, an ADR |
 | `bug-fix` | something fails that should work: an error, a regression, a failing test or check |
 | `refactoring` | structure changes, behaviour stays: rename, extract, move, migrate callers, delete dead code |
-| `ui-change` | the point is what a user sees: layout, styling, copy, a component, a screen |
+| `ui-change` | the point is what a user sees: layout, styling, copy that changes a component, a screen |
 | `feature` | new or extended behaviour; the default |
 
 ## The shared steps
@@ -68,8 +69,9 @@ Each playbook names these steps in this order and adds its own delta.
   session; no question re-opens the plan.
   One slice with no load-bearing question skips the plan.
 - **build**: per When this engages; fence each batch (`references/orchestrator-mode.md` Step 6).
-- **knowledge**: `repo-knowledge` "Update and lint" for touched paths, before prove so the gate
-  covers it; `skip: no docs/knowledge/index.md`.
+- **knowledge**: `repo-knowledge` "Update and lint" with the changed path list
+  (`git diff --name-only <base>...HEAD` plus the working tree), before prove so the gate covers
+  it; `skip: no docs/knowledge/index.md`.
 - **prove**: `gate` passes (a gate that waits on a tree lock or machine slot is normal: run it with
   a Bash timeout of 600000 and never start a second one); a fix lands with a test that failed first; `qa` or `qa-tester` per
   surface; a UI diff gets a `walkthrough`.
