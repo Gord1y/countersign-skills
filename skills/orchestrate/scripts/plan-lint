@@ -64,6 +64,26 @@ check_plan() {
       if (!has_out_of_scope) report(head, "slice " id " has no Out of scope: line")
       id = ""
     }
+    function check_done_when() {
+      if (done_checked) return
+      done_checked = 1
+      if (!has_done_heading) report(NR, "no Done when section: add \"## Done when\" with one line before the first slice")
+      else if (done_lines == 0) report(done_head, "Done when section is empty")
+    }
+    function record_blocked(line, s,   n, i, parts, item) {
+      n = split(s, parts, ",")
+      for (i = 1; i <= n; i++) {
+        item = parts[i]
+        gsub(/^[ \t]+|[ \t]+$/, "", item)
+        if (item !~ /^Slice [0-9][0-9]$/) {
+          report(line, "bad Blocked by " item ": use \"Slice NN\", separated by commas")
+        } else {
+          blocked_count++
+          blocked_line[blocked_count] = line
+          blocked_id[blocked_count] = substr(item, 7, 2)
+        }
+      }
+    }
     BEGIN { badchars = "[]{}\\" }
     is_stamp($0) {
       if (++approved > 1) report(NR, "more than one Approved: line")
@@ -71,6 +91,13 @@ check_plan() {
     }
     /^(#|##|###) / {
       flush()
+      in_done = 0
+      if ($0 ~ /^## Done when[ \t]*$/) {
+        has_done_heading = 1
+        in_done = 1
+        done_head = NR
+      }
+      if ($0 ~ /^### Slice([^A-Za-z]|$)/) check_done_when()
       if ($0 ~ /^### Slice([^A-Za-z]|$)/ && $0 !~ /^### Slice [0-9][0-9]: [^ \t]/) {
         report(NR, "bad slice heading: use \"### Slice NN: <commit message>\" with two digits and one space after the colon")
       }
@@ -82,6 +109,15 @@ check_plan() {
         slices++
         has_scope = has_acceptance = has_evidence = has_out_of_scope = 0
       }
+      next
+    }
+    in_done && /[^ \t]/ { done_lines++; next }
+    /^- Blocked by:/ {
+      if (id == "") {
+        report(NR, "Blocked by: line outside a slice")
+        next
+      }
+      record_blocked(NR, substr($0, 14))
       next
     }
     /^- Scope:/ {
@@ -109,6 +145,10 @@ check_plan() {
     /^- Out of scope:[ \t]*[^ \t]/ { if (id != "") has_out_of_scope = 1; next }
     END {
       flush()
+      check_done_when()
+      for (i = 1; i <= blocked_count; i++) {
+        if (!(blocked_id[i] in seen)) report(blocked_line[i], "Blocked by names unknown Slice " blocked_id[i])
+      }
       if (slices == 0) report(1, "no slices: add a \"### Slice NN: <commit message>\" heading per unit")
       if (problems > 0) exit 1
       printf "plan-lint: ok, %d slices\n", slices
@@ -132,13 +172,44 @@ approve_plan() {
   plan=$1
   check_plan "$plan" >/dev/null || exit 1
   unanswered=$(PLAN=$plan awk '
+    function close_question() {
+      if (question_line > 0 && !question_answered) {
+        printf "plan-lint: %s:%d: question has no Answer: line\n", ENVIRON["PLAN"], question_line
+      }
+      question_line = 0
+    }
+    function is_placeholder(body) {
+      gsub(/^[ \t]+|[ \t]+$/, "", body)
+      while (body ~ /^[*_`]/ || body ~ /[*_`]$/) {
+        sub(/^[*_`]/, "", body)
+        sub(/[*_`]$/, "", body)
+        gsub(/^[ \t]+|[ \t]+$/, "", body)
+      }
+      if (body == "" || body ~ /^\(pending/) return 1
+      return body ~ /^(tbd|todo|\?|\?\?|\.\.\.|-|n\/a|pending|none yet)$/
+    }
     {
-      text = tolower($0)
-      sub(/\r$/, "", text)
+      raw = $0
+      sub(/\r$/, "", raw)
+      text = tolower(raw)
     }
-    text ~ /^[ \t>]*([-*] )?(\*\*)?answer(\*\*)?:(\*\*)?[ \t]*(\(pending.*)?$/ {
-      printf "plan-lint: %s:%d: unanswered question\n", ENVIRON["PLAN"], NR
+    raw ~ /^#+ / {
+      match(raw, /^#+/)
+      level = RLENGTH
+      if (question_line > 0 && level <= question_level) close_question()
+      if (raw ~ /^(##|###|####) Q[0-9]+([ .:)]|$)/) {
+        question_line = NR
+        question_level = level
+        question_answered = 0
+      }
     }
+    match(text, /^[ \t>]*([-*] )?(\*\*)?answer(\*\*)?:(\*\*)?/) {
+      question_answered = 1
+      if (is_placeholder(substr(text, RLENGTH + 1))) {
+        printf "plan-lint: %s:%d: unanswered question\n", ENVIRON["PLAN"], NR
+      }
+    }
+    END { close_question() }
   ' "$plan")
   if [ -n "$unanswered" ]; then
     echo "$unanswered" >&2

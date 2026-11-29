@@ -292,12 +292,15 @@ distinct_globs=$(cut -f3 "$work/globs.tsv" | sort -u | wc -l | tr -d ' ')
     }
     END { flush() }
   '
-  printf '\n## Nodes\n\n| Node | Title |\n| --- | --- |\n'
+  printf '\n## Nodes\n\n| Node | Title | Bytes |\n| --- | --- | --- |\n'
   awk -F '\t' '$2 == "title" { print $1 "\t" $3 }' "$work/records" | sort -t "$tab" -k1,1 | awk -F '\t' '
     {
       title = $2
       gsub(/\|/, "\\|", title)
-      print "| [" $1 "](../features/" $1 ".md) | " title " |"
+      command = "wc -c < \"docs/features/" $1 ".md\""
+      command | getline bytes
+      close(command)
+      print "| [" $1 "](../features/" $1 ".md) | " title " | " bytes + 0 " |"
     }
   '
 } >"$work/index.md"

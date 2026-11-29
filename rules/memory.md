@@ -1,5 +1,3 @@
 ## Memory
 
-Auto memory holds only how I want you to work in one project, when its repo can't hold it, and
-pointers to systems outside the repo. A cross-project preference is a proposed rule change.
-Project knowledge goes into that repo's docs, committed with the work. Never save progress.
+Auto memory: only per-project preferences the repo can't hold, and outside pointers. Cross-project ones are rule changes; project knowledge goes in repo docs. Never save progress.

@@ -1,8 +1,9 @@
 # catalog.json
 
 `catalog.json` lists the skills, rules and agents in a folder laid out like this repo, so a loader
-can show them without parsing Markdown. Countersign reads it from a pinned GitHub release of this
-repo, and from additions (other folders with the same layout, such as a private profile repo).
+can show them without parsing Markdown. Countersign's Skills group reads the installed copy, and the
+catalogs of additions (other folders with the same layout, such as a private profile repo), from
+local files.
 
 The file is generated and committed. Do not edit it by hand.
 

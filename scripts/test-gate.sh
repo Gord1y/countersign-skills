@@ -238,6 +238,106 @@ for ignored in yes no; do
   [ "$(stamp_names "$repo")" = "$(tree_of_head "$repo")" ] || fail "real linked worktree, ignored=$ignored: the stamp is not the tree without .claude/worktrees"
 done
 
+scoped_repo() {
+  new_repo "$1"
+  mkdir -p "$work/$1/src/locales" "$work/$1/src/a" "$work/$1/docs"
+  echo en >"$work/$1/src/locales/en.json"
+  echo ab >"$work/$1/src/a/b.json"
+  echo x >"$work/$1/src/x.json"
+  echo d >"$work/$1/docs/d.md"
+  printf '## Gates\n\n%s\n' "$2" >"$work/$1/CLAUDE.md"
+  commit_all "$work/$1" base
+  run_gate "$work/$1"
+  expect_status "$1: first run" 0
+}
+
+stamp_count() {
+  stamp_names "$1" | wc -l | tr -d ' '
+}
+
+scoped_repo scoped-only 'gate: echo RAN-FULL
+gate `src/locales/**`: echo RAN-SCOPED'
+echo es >"$work/scoped-only/src/locales/es.json"
+run_gate "$work/scoped-only"
+expect_status "scoped run" 0
+expect_in "scoped run" "$work/out" "gate: scoped run (src/locales/**), 1 changed paths since stamped tree"
+expect_in "scoped run" "$work/out" "gate: running echo RAN-SCOPED"
+[ "$(stamp_count "$work/scoped-only")" = 2 ] || fail "scoped run: the tree was not stamped"
+
+scoped_repo scoped-mixed 'gate: echo RAN-FULL
+gate `src/locales/**`: echo RAN-SCOPED'
+echo es >"$work/scoped-mixed/src/locales/es.json"
+echo y >"$work/scoped-mixed/src/x.json"
+run_gate "$work/scoped-mixed"
+expect_status "diff outside the glob" 0
+expect_in "diff outside the glob" "$work/out" "gate: running echo RAN-FULL"
+! grep -qF "scoped run" "$work/out" || fail "diff outside the glob: it announced a scoped run"
+
+new_repo scoped-unstamped
+mkdir -p "$work/scoped-unstamped/src/locales"
+echo en >"$work/scoped-unstamped/src/locales/en.json"
+printf '## Gates\n\ngate: echo RAN-FULL\ngate `src/locales/**`: echo RAN-SCOPED\n' >"$work/scoped-unstamped/CLAUDE.md"
+commit_all "$work/scoped-unstamped" base
+echo es >"$work/scoped-unstamped/src/locales/en.json"
+run_gate "$work/scoped-unstamped"
+expect_status "no stamped base" 0
+expect_in "no stamped base" "$work/out" "gate: running echo RAN-FULL"
+
+scoped_repo scoped-second 'gate: echo RAN-FULL
+gate `src/locales/**`: echo RAN-FIRST
+gate `docs/**`: echo RAN-SECOND'
+echo more >>"$work/scoped-second/docs/d.md"
+run_gate "$work/scoped-second"
+expect_status "second scoped line" 0
+expect_in "second scoped line" "$work/out" "gate: scoped run (docs/**), 1 changed paths"
+expect_in "second scoped line" "$work/out" "gate: running echo RAN-SECOND"
+
+scoped_repo scoped-star 'gate: echo RAN-FULL
+gate `src/*.json`: echo RAN-SCOPED'
+echo y >>"$work/scoped-star/src/a/b.json"
+run_gate "$work/scoped-star"
+expect_in "single star, nested path" "$work/out" "gate: running echo RAN-FULL"
+echo y >>"$work/scoped-star/src/x.json"
+echo ab >"$work/scoped-star/src/a/b.json"
+run_gate "$work/scoped-star"
+expect_in "single star, direct child" "$work/out" "gate: running echo RAN-SCOPED"
+
+scoped_repo scoped-deep 'gate: echo RAN-FULL
+gate `src/**`: echo RAN-SCOPED'
+echo y >>"$work/scoped-deep/src/a/b.json"
+run_gate "$work/scoped-deep"
+expect_in "double star, nested path" "$work/out" "gate: running echo RAN-SCOPED"
+
+new_repo scoped-parent
+mkdir -p "$work/scoped-parent/src/locales"
+echo en >"$work/scoped-parent/src/locales/en.json"
+printf '## Gates\n\ngate: echo RAN-FULL\ngate `src/locales/**`: echo RAN-SCOPED\n' >"$work/scoped-parent/CLAUDE.md"
+commit_all "$work/scoped-parent" base
+run_gate "$work/scoped-parent"
+echo es >"$work/scoped-parent/src/locales/es.json"
+commit_all "$work/scoped-parent" locale
+echo fr >"$work/scoped-parent/src/locales/fr.json"
+run_gate "$work/scoped-parent"
+expect_status "base is HEAD~1" 0
+expect_in "base is HEAD~1" "$work/out" "gate: scoped run (src/locales/**), 2 changed paths since stamped tree $(git -C "$work/scoped-parent" rev-parse 'HEAD~1^{tree}' | cut -c1-12)"
+expect_in "base is HEAD~1" "$work/out" "gate: running echo RAN-SCOPED"
+
+scoped_repo scoped-malformed 'gate `src/locales/**: echo RAN-BROKEN
+gate `src/locales/**`:
+gate `src/locales/**` echo RAN-NO-COLON
+gate: echo RAN-FULL'
+echo es >"$work/scoped-malformed/src/locales/es.json"
+run_gate "$work/scoped-malformed"
+expect_status "malformed scoped lines" 0
+expect_in "malformed scoped lines" "$work/out" "gate: running echo RAN-FULL"
+
+new_repo scoped-only-lines
+printf '## Gates\n\ngate `src/**`: echo RAN-SCOPED\n' >"$work/scoped-only-lines/CLAUDE.md"
+commit_all "$work/scoped-only-lines" base
+run_gate "$work/scoped-only-lines"
+expect_status "only scoped lines" 3
+expect_in "only scoped lines" "$work/err" "CLAUDE.md has no gate line"
+
 new_repo sequence
 write_gates "$work/sequence" true
 commit_all "$work/sequence" base
@@ -276,6 +376,17 @@ run_policy stop
 (cd "$work/sequence" && "$gate" >/dev/null 2>&1) || fail "sequence: gate did not pass"
 run_policy stop
 [ "$policy_status" -eq 0 ] || fail "stop after gate: expected exit 0, got $policy_status"
+
+scoped_repo scoped-stop 'gate: echo RAN-FULL
+gate `src/locales/**`: echo RAN-SCOPED'
+policy_session=q6
+policy_repo=$work/scoped-stop
+run_policy pre_tool
+echo es >"$work/scoped-stop/src/locales/es.json"
+run_gate "$work/scoped-stop"
+expect_in "scoped run before stop" "$work/out" "gate: running echo RAN-SCOPED"
+run_policy stop
+[ "$policy_status" -eq 0 ] || fail "stop after a scoped run: expected exit 0, got $policy_status"
 
 policy_session=../x
 echo five >"$work/sequence/a.txt"

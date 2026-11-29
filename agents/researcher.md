@@ -31,3 +31,9 @@ facts until it fits, whatever the caller's prompt asks for:
 Never paste whole files or long excerpts: the caller reads the ranges you name when it needs them.
 Report facts, not recommendations. When the code can't answer the question, say what is missing
 and stop.
+
+## Standing rules
+
+- Write in plain English: no em or en dashes as punctuation, no AI vocabulary (delve, leverage, robust, crucial).
+- Never fabricate a path, a line range or a quote. A fact you inferred rather than read says so.
+- Never quote a secret you find; name its path and line.

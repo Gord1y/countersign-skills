@@ -19,14 +19,24 @@ found=
 while IFS= read -r segment; do
   [ -n "$segment" ] || continue
   set -- $segment
-  [ $# -ge 3 ] || continue
-  case $1 in
+  case ${1:-} in
     gh | */gh) ;;
     *) continue ;;
   esac
-  [ "$2" = pr ] && [ "$3" = create ] || continue
+  shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --repo | -R)
+        [ $# -ge 2 ] || continue 2
+        shift 2
+        ;;
+      --repo=* | -R?*) shift ;;
+      *) break ;;
+    esac
+  done
+  [ "${1:-}" = pr ] && [ "${2:-}" = create ] || continue
   found=yes
-  shift 3
+  shift 2
   while [ $# -gt 0 ]; do
     case $1 in
       --base | -B)

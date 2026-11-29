@@ -14,11 +14,25 @@ cwd=$(printf '%s' "$event" | jq -r '.cwd')
 
 has_walkthrough() {
   awk '
+    function close_section() {
+      if (open && linked && !refused) found = 1
+      open = 0
+      linked = 0
+      refused = 0
+    }
     { line = tolower($0) }
-    line ~ /^[ \t]*#/ { open = 0 }
-    index(line, "walkthrough") { open = 1 }
-    open && line ~ /https?:\/\/[^ \t]/ { found = 1 }
-    END { exit found ? 0 : 1 }'
+    line ~ /(^|[ \t"\047])##+[ \t]*walkthrough/ {
+      close_section()
+      open = 1
+    }
+    line ~ /^[ \t]*#+[ \t]/ && line !~ /(^|[ \t"\047])##+[ \t]*walkthrough/ { close_section() }
+    open && line ~ /!\[[^]]*\]\([^) \t]+\)/ { linked = 1 }
+    open && line ~ /\[[^]]*\]\([^) \t]*(walkthrough\.md|\.png|\.gif|\.mp4|\.webm)\)/ { linked = 1 }
+    open && (index(line, "no walkthrough") || index(line, "not needed")) { refused = 1 }
+    END {
+      close_section()
+      exit found ? 0 : 1
+    }'
 }
 
 segments=$(printf '%s\n' "$command" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }')
@@ -28,10 +42,25 @@ head=
 body_file=
 found=
 while IFS= read -r segment; do
-  printf '%s\n' "$segment" | grep -Eq '^[[:space:]]*([^[:space:]]*/)?gh[[:space:]]+pr[[:space:]]+create([[:space:]]|$)' || continue
-  found=yes
   set -- $segment
-  shift 3
+  case ${1:-} in
+    gh | */gh) ;;
+    *) continue ;;
+  esac
+  shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --repo | -R)
+        [ $# -ge 2 ] || continue 2
+        shift 2
+        ;;
+      --repo=* | -R?*) shift ;;
+      *) break ;;
+    esac
+  done
+  [ "${1:-}" = pr ] && [ "${2:-}" = create ] || continue
+  found=yes
+  shift 2
   while [ $# -gt 0 ]; do
     case $1 in
       --base | -B)

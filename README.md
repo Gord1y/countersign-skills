@@ -46,8 +46,9 @@ It installs from the default branch, `main`, which moves only at releases. `orch
 works this way: it carries `land-worktree` and `remove-worktree` in its own `scripts/`, and
 builds each unit in the main session when no `builder` agent is installed.
 
-**3. Countersign.** Planned for Countersign 0.3.0, not released yet. Its Skills pane will download
-a pinned release, verify its `.sha256`, and list `catalog.json`.
+**3. Countersign.** Since 0.3.0, Countersign's Settings has a Skills group. It reads this install's
+state folder, `catalog.json` and the agents' skills folders to show what is installed. It downloads
+nothing.
 
 Where everything lands, how copies and settings merge, backups and unattended runs are in
 [docs/install.md](docs/install.md).
@@ -66,8 +67,9 @@ Where everything lands, how copies and settings merge, backups and unattended ru
 
 Codex gets its rules in a generated `~/.codex/AGENTS.md`, Antigravity in `~/.gemini/GEMINI.md`.
 Neither reads `@` imports. The memory rule leans on Claude Code's auto memory, so it stays out of
-both, and the orchestration rule, which `orchestrate` routes by, goes to Codex but not to
-Antigravity. For Codex the installer also writes a managed block in
+both, and the orchestration rule, which tells the agent to invoke `orchestrate`, goes to Codex but
+not to Antigravity. Both get the short rule lines only: the longer text in `rules/reference/` stays
+in this repo, and the generated file names it by its absolute path in `rules/reference/`. For Codex the installer also writes a managed block in
 `~/.codex/config.toml` and hook entries in `~/.codex/hooks.json`.
 
 ## Skills
@@ -108,13 +110,16 @@ a gitignored `writeups/` folder (layout in [docs/install.md](docs/install.md#wri
 
 ## Rules
 
-One module per topic in `rules/`, imported into your `CLAUDE.md`.
+One module per topic in `rules/`, imported into your `CLAUDE.md`. Each holds only the lines every
+turn needs: the ten measure 3,065 bytes with `wc -c`, and `test.sh` fails above 3,072. The full text
+of `responses`, `code`, `issues-found`, `tooling` and `safety` sits in `rules/reference/`, which the
+short rule names for the step that needs it.
 
 - **Responses**: how to answer, what to lead with, and how to mark a summary (✅ asked work, 🔧 found and fixed, ❌ still broken).
 - **Code**: house style for code, such as no comments and strict types.
 - **Issues you find along the way**: fix what you find in the same session, don't park it.
-- **Tooling**: the package manager to use and the gates that count as done.
-- **Planning and orchestration**: ask every load-bearing question up front, split big work into units, and hand off only through the `context-transfer` skill.
+- **Tooling**: the package manager to use, the gates that count as done, and full test suites only through `gate`.
+- **Planning and orchestration**: invoke `orchestrate` for every code task, name each spawn's model and effort, and hand off through `context-transfer` at about 150K tokens; the planning procedure and the routing table live in `orchestrate`.
 - **Memory**: what belongs in auto memory and what belongs in the repo.
 - **Research and external information**: trust your own knowledge first, confirm anything from the web.
 - **Commits**: one task per conventional commit, and never push unprompted.
@@ -128,14 +133,17 @@ and add your own version as a rule in an addition, so `git pull` never fights yo
 ## Subagents
 
 Claude Code only, linked into `~/.claude/agents`. Each is split by what it may do, never by domain,
-and sets its own model. Each caps its compaction window at 300K tokens.
+and sets its own model. Each caps its compaction window at 300K tokens. Each sets
+`omitClaudeMd: true`, so it starts without `CLAUDE.md` and the rules, and carries a
+`## Standing rules` section of at most 1,229 bytes for its role; one that works in a repo reads that
+repo's `CLAUDE.md` first.
 
 - `builder` (`sonnet`, effort `medium`): implements one orchestrated unit in its own worktree, never committing.
 - `planner` (`opus`, effort `high`): read-only, turns an intricate unit's brief into an exact spec that a sonnet builder implements.
-- `researcher` (`haiku`, effort `low`): read-only lookups, without CLAUDE.md, at most 30 lines back.
+- `researcher` (`haiku`, effort `low`): read-only lookups, at most 30 lines back.
 - `reviewer` (`sonnet`, effort `high`): read-only standards review of a unit's worktree, with `thorough-diff-review` preloaded.
 - `conformance` (`sonnet`, effort `high`): read-only spec review against the approved plan, every changed file mapped to a slice and every acceptance criterion to evidence; run by the other model family from the author.
-- `qa` (`sonnet`, effort `medium`): QA after each landed batch and at the end of a run, on every surface it touched, then the walkthrough, with `qa-tester` and `walkthrough` preloaded; it writes only into `writeups/`.
+- `qa` (`sonnet`, effort `medium`): QA after each landed batch and at the end of a run, on every surface it touched, then the walkthrough, with `qa-tester` preloaded and `walkthrough` loaded when it writes one; it writes only into `writeups/`.
 
 ## Customise
 
@@ -185,20 +193,23 @@ your profile. Everything it replaces is backed up first. Details in
 
 ## Startup cost
 
-Rules and skill listings sit in every session's context. Measured with `/context` for 1.0.0 in
-Claude Code 2.1.278 with Opus 5.5, with every rule on, then scaled by size for 1.1.0 and 1.8.0:
+Rules and skill listings sit in every session's context. Measured with `wc -c`: the ten rules
+total 3,065 bytes, and `test.sh` fails above 3,072. The biggest are `safety` (695), `responses`
+(631) and `issues-found` (313); the smallest, `commits`, is 115. The detail sits in
+`rules/reference/` and costs nothing until a step reads it. Dropping a rule's import line saves its
+share. The 1 manual skill costs nothing until you type it.
 
-| Part | Tokens |
-| --- | --- |
-| 10 rules | about 2.8K |
-| 16 model-invocable skills (listing) | about 1.5K |
-| 6 subagents | about 0.5K |
-| Total | about 4.8K |
+Subagents skip `CLAUDE.md` and the rules. Each loads its own file, whose `## Standing rules`
+section `test.sh` caps at 1,229 bytes:
 
-The rules still dominate: `responses` (about 780), `orchestration` (about 480) and `safety`
-(about 450) are the biggest, and the smallest, `commits`, is about 90. A skill's listing costs 70
-to 130 tokens. The 1 manual skill costs nothing until you type it. Dropping a rule's import line
-saves its share.
+| Agent | Standing rules (bytes) | Whole file (bytes) |
+| --- | --- | --- |
+| builder | 1204 | 3231 |
+| conformance | 460 | 2977 |
+| planner | 974 | 2884 |
+| qa | 847 | 3394 |
+| researcher | 287 | 1845 |
+| reviewer | 937 | 2580 |
 
 In a 200K context window, Claude Code's default budget for the skill listing is too small for its
 own skills and these together, so some descriptions are dropped and those skills stop starting on

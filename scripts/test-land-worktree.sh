@@ -24,6 +24,8 @@ printf 'one\n' >"$repo/a.txt"
 printf 'one\n' >"$repo/b.txt"
 printf 'one\n' >"$repo/c.txt"
 printf 'one\n' >"$repo/.claude/hooks/guard.py"
+mkdir -p "$repo/rules"
+printf 'one\n' >"$repo/rules/top.md"
 git -C "$repo" add -A
 git -C "$repo" commit -q -m "chore: seed"
 
@@ -46,6 +48,18 @@ elif [ "$(git -C "$repo" diff --cached --name-only | tr '\n' ' ')" != "a.txt new
   fail "a plain landing did not stage exactly its files"
 fi
 git -C "$repo" commit -q -m "feat: plain"
+
+cut newfolder
+mkdir -p "$work/newfolder/rules/reference"
+printf 'ref\n' >"$work/newfolder/rules/reference/one.md"
+if ! land newfolder; then
+  fail "a landing that adds a folder failed: $(cat "$work/out")"
+elif grep -q "could not open directory" "$work/out"; then
+  fail "a landing that adds a folder printed a git warning: $(cat "$work/out")"
+elif [ "$(cat "$repo/rules/reference/one.md")" != ref ]; then
+  fail "a landing that adds a folder did not copy the file"
+fi
+git -C "$repo" commit -q -m "feat: newfolder"
 
 cut guarded
 printf 'two\n' >"$work/guarded/b.txt"

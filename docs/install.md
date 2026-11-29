@@ -15,7 +15,9 @@ settings merge, and what to expect when a run is unattended.
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills`, when that folder exists |
 
 It also links every file in `agents/` into `~/.claude/agents` (or `$CLAUDE_CONFIG_DIR/agents`), in
-both modes.
+both modes. Every agent sets `omitClaudeMd: true`: it starts without `CLAUDE.md` and the rules and
+carries its own `## Standing rules` section instead, and one that works in a repo reads that repo's
+`CLAUDE.md` or `AGENTS.md` first.
 
 A folder already at a skill's place is moved to `~/.config/countersign/skills/backups/<time>/`
 first, never deleted; the newest 5 runs' backups are kept. A link to a skill this repo no longer has
@@ -55,6 +57,12 @@ does not get):
 
 Both are generated files: edit `claude/CLAUDE.template.md` or the rules, then run `install.sh`
 again. A file that differs from what it would write is moved to the backup folder first.
+
+The rules hold only the lines every turn needs. The longer text of `responses`, `code`,
+`issues-found`, `tooling` and `safety` sits in `rules/reference/`, named by a path relative to
+`rules/`. Claude Code resolves it from the imported file's path. Codex and Antigravity get the
+short lines and no copy of the longer text; their generated file names it by its absolute path in
+this repo's `rules/reference/`.
 
 ## Profile, additions and state
 
@@ -98,8 +106,8 @@ when that is set, as Countersign does):
 - These lists are joined, not replaced, so an entry from any layer survives:
   `permissions.allow`, `ask` and `deny`; the sandbox's `excludedCommands`,
   `filesystem.allowRead`, `denyRead`, `allowWrite` and `denyWrite`, and
-  `network.allowedDomains`; `autoMode.environment` and `allow`; and `hooks.SessionEnd`,
-  `PreToolUse`, `Stop` and `SubagentStop` (see [docs/hooks.md](hooks.md)). So rules
+  `network.allowedDomains`; `autoMode.environment` and `allow`; and `hooks.SessionStart`,
+  `SessionEnd`, `PreToolUse`, `Stop` and `SubagentStop` (see [docs/hooks.md](hooks.md)). So rules
   Claude Code saved from a "don't ask again" answer survive, a hook you added stays next to the
   repo's, and a profile adds to a list without hiding the repo's entries. No layer can take out another layer's entry: to narrow a joined list, edit the file
   that adds the entry.
@@ -140,6 +148,11 @@ when that is set, as Countersign does):
   These are `Read` rules on purpose: `permissions.additionalDirectories` would also allow edits,
   so any session could change the installed skills without asking. A `cd` into a skill folder
   from Bash can still prompt.
+- A `SessionStart` hook runs `~/.local/bin/session-state` (linked from `bin/session-state`) and
+  prints the repo's git state once, about 300 bytes, so a new session or a handoff does not re-derive
+  it. On `compact` and `clear` it also clears the session's re-read state. It prints nothing outside
+  a git repository and fails open without the link. Claude only: Codex keeps its hooks and gets no
+  `SessionStart` entry. See [session-state](hooks.md#session-state).
 - A `SessionEnd` hook removes empty `.claude/.cc-writes` folders below the project folder, and a
   `.claude/` folder they leave empty. Claude Code creates one wherever a session's shell worked, so
   they pile up in subfolders. It never touches the one at the project's top, which a parallel
@@ -310,8 +323,8 @@ The aim: approve one plan, then subagents finish the work with no permission pro
 questions.
 
 - **Questions are settled before the run.**
-  - The orchestration rule and the `orchestrate` skill put every load-bearing decision to you up
-    front, at most four at a time.
+  - The `orchestrate` skill puts every load-bearing decision to you up front, at most four at a
+    time.
   - A builder (`agents/builder.md`) can't ask. It takes the stated default for a reversible call,
     and logs it.
 - **Prompts go away through two Claude Code features,** both turned on by `claude/settings.json`:

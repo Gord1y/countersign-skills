@@ -20,7 +20,7 @@ Copy these steps into the todo list. A skipped step stays as `skip: <reason>`.
 11. **ux-triage**: each new candidate becomes confirmed, by design, duplicate or not
     reproducible, judged against the code; confirmed ones become slices for approval; verdicts go
     back to the probe folder in user terms only.
-12. **review**: `conformance` per the orchestration rule's routing table.
+12. **review**: `conformance` per `references/step-3-model-effort.md` "Routing".
 13. **pr**: `promotion-pr-description` writes the body from the note; give the push commands.
 14. **clickup**: `skip: no ClickUp task` until a task id is known.
 15. **retro**: `retro` after a correction, failed gate, revert or parked unit, else

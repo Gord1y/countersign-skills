@@ -34,15 +34,15 @@ finished units' detail to `log.md` first. It holds:
   | open | anything the builder flagged |
 
 - parked units and the calls made, each as a pointer to its row in `decisions.tsv`
-- the count of units landed this session, against the limit of 10 or about 300K tokens of context
+- the session's context size, against the handoff point of about 150K tokens
 
-The first line of the file names the session's landed-unit count, so the 10-unit limit is visible
-without a re-read.
+The first line of the file names the units landed and the context size, so the handoff point is
+visible without a re-read.
 
 A finished unit stays one row. When the file nears its cap, move the detail of finished rounds to
 `log.md`.
 
-**It stays current after every landing**: update the unit's row and the session's count before
+**It stays current after every landing**: update the unit's row and the session's context size before
 the next spawn. A handoff at the limit, or after an interruption, is then a short write
 that points at this file.
 
@@ -69,5 +69,5 @@ Work bigger than one PR is split into phases, each one PR. The phases live under
 ```
 
 `index.md` stays under about 40 lines. A phase's decisions go into its own `plan.md`, asked in the
-planning session for that phase. When a phase's PR is merged, mark it done in `index.md`; the next
-phase starts in a fresh planning session from `index.md`.
+session for that phase. When a phase's PR is merged, mark it done in `index.md`; the next
+phase starts in a fresh session from `index.md`.

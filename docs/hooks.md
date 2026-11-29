@@ -38,17 +38,22 @@ One JSON object. Every key is always present, as `""`, `[]` or `false` when it h
 | --- | --- | --- |
 | `provider` | `claude` or `codex` | Who sent it |
 | `event` | `pre_tool` or `stop` | `SubagentStop` is a `stop` with `subagent` true |
-| `tool` | `shell`, `edit`, `other`, `none` | `none` for a stop |
+| `tool` | `shell`, `edit`, `read`, `other`, `none` | `none` for a stop |
 | `tool_name` | string | The provider's raw tool name |
 | `command` | string | The shell command, `""` for other tools |
-| `paths` | array of absolute strings | Files an edit writes |
+| `paths` | array of absolute strings | Files an edit writes. Empty for a `read`, so the write fences never see a read |
+| `read` | array of absolute strings | The file a `read` reads, `[]` for other tools |
+| `ranged` | boolean | A `read` that carries `offset`, `limit` or `pages` |
+| `agent_id` | string | The subagent that made the call, `""` for the main session |
 | `cwd` | absolute string | The session's directory. An event without one is ignored |
 | `session_id` | string | The provider's session id |
 | `subagent` | boolean | The stop comes from a subagent |
 | `stop_hook_active` | boolean | A stop hook already blocked this stop chain |
 
 Claude: `Bash` is `shell` (`tool_input.command`). `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are
-`edit` (`tool_input.file_path`, or `notebook_path`). Any other tool is `other`.
+`edit` (`tool_input.file_path`, or `notebook_path`). `Read` is `read` (`tool_input.file_path`, with
+`ranged` true when `offset`, `limit` or `pages` is present). `agent_id` comes from the payload,
+which Claude sends on a subagent's tool calls. Any other tool is `other`. Codex has no `read` tool.
 
 Codex: `Bash` is `shell` (`tool_input.command`, joined with spaces when it is an array).
 `apply_patch` is `edit`, and `tool_input.command` holds the patch: the paths come from its
@@ -242,7 +247,8 @@ remote.
 base. It counts added plus deleted lines from `git diff --numstat <base>...<head>`. The base is
 `--base`, else the remote default branch, else `main`, and `origin/<base>` is preferred when it
 exists. The head is `--head`, else the current branch. A command that cannot be resolved to a diff
-is allowed.
+is allowed. The command may carry `-R <x>`, `--repo <x>` or `--repo=<x>` before `pr create`. A PR
+opened through an MCP tool never runs `gh` and is not seen, a known gap.
 
 Excluded from the count, because they are produced or translated, not reviewed line by line:
 lockfiles (any file name containing `lock`), paths with a `generated`, `dist` or `__generated__`
@@ -316,15 +322,43 @@ or `.html`, under any path, found with `git diff --name-only <base>...<head>`. T
 resolve as in `pr-size`, and a command that cannot be resolved to a diff is allowed. Unlike
 `pr-size`, a promotion head is not exempt.
 
-A walkthrough is a section: a line containing `walkthrough` (any case) opens it, a line starting
-with `#` closes it, and an open line with an `http://` or `https://` URL passes. So
-`Walkthrough: <url>` passes, and so does a `## Walkthrough` heading over screenshot lines, which is
-the record of every changed state in light and dark. The test reads the whole command text, then
-the body file named by `-F`, `--body-file` or `--body-file=` (relative to `cwd`, `-` skipped).
-`--fill` alone never passes on a UI change.
+A walkthrough is a section: a `## Walkthrough` heading (any level from `##`, any case) opens it, and
+the next heading closes it. The section passes when it holds an image link `![...](...)` or a link
+whose target ends in `walkthrough.md`, `.png`, `.gif`, `.mp4` or `.webm`. A section whose text says
+"no walkthrough" or "not needed" is refused even with a link, and a link under a later heading does
+not count. A bare URL or a `Walkthrough: <url>` line no longer passes. The test reads the whole
+command text, then the body file named by `-F`, `--body-file` or `--body-file=` (relative to `cwd`,
+`-` skipped). `--fill` alone never passes on a UI change.
+
+Both this policy and `pr-size` accept the `gh` global repository flags before `pr create`: `-R <x>`,
+`--repo <x>` and `--repo=<x>`. A PR opened through an MCP tool never runs `gh`, so neither policy
+sees it. That is a known gap.
 
 When denied, add a `## Walkthrough` section with the screenshots, or a link to a walkthrough that
 shows them (the `walkthrough` skill builds one), then create the PR again.
+
+### tests
+
+`hooks/policy/tests.sh` denies a full test suite run outside `gate`. A full suite started by hand
+bypasses `gate`'s tree lock and machine-wide slots, so several builders each start one and the
+machine stalls. The policy acts on `shell` calls only, and only in a repo whose `CLAUDE.md` (or
+`AGENTS.md`, when there is no `CLAUDE.md`) has a `gate:` line under `## Gates`. A repo with no gate
+line, and a directory outside git, are allowed, since there is nothing to point at.
+
+Each command segment (split on `;`, `&&`, `||`, `|` and newlines) is read after its leading
+`VAR=value` words and `env`. The policy denies a runner with no target: `vitest`, `jest`,
+`npx vitest|jest`, `pnpm [exec|dlx] vitest|jest`, `pnpm|npm|yarn|bun [run] test`, `npm t` and
+`yarn vitest`. A `--filter <x>` or `-C <dir>` before the runner is skipped.
+
+After the runner, `run`, `watch`, `--` and any word starting with `-` are not targets, and neither is
+the value of `--project`, `-c` or `--config`. A file, a folder, a name filter or a `-t` or
+`--testNamePattern` value is a target.
+
+When denied, run `gate`. To run one test for a single call, name a test file or pass `-t`, as in
+`vitest run src/a.test.ts`.
+
+Limits. The policy is a parse of one command string, not a shell. A runner inside `sh -c`, a script
+in `package.json` that calls the runner, and a `test:unit` style script name are not seen.
 
 ### gate
 
@@ -348,6 +382,22 @@ through `sh -c`, prints the last 60 lines of its output, and keeps the full outp
 
 An exit 4 means the gate writes files that are neither ignored nor committed. Ignore or commit them,
 then run `gate` again.
+
+#### Scoped gate lines
+
+A repo may add scoped lines under `## Gates`, before or after the plain `gate:` line, in the form
+``gate `<glob>` [`<glob>`...]: <command>``. When every path that changed since the base tree matches
+one of a scoped line's globs, `bin/gate` runs that line's command instead of the full one and still
+stamps the tree. A catalog-only diff can skip the full gate because the full gate already passed on
+the base tree and nothing outside the scoped check's reach changed. The base tree is the tree of the
+first commit, walking `git rev-list --first-parent -n 10 HEAD`, that has a stamp. In a glob, `*` and
+`?` stay inside one path segment and `**` matches any depth, as in the plan fences. The first scoped
+line in file order that covers every changed path wins. The full line runs when no commit in the walk
+is stamped, when there is no diff, when git fails, when no scoped line covers the diff, or when a
+scoped line is malformed (no closing backtick, no glob or an empty command; such a line is ignored).
+The plain `gate:` line stays required. `bin/gate` prints `gate: scoped run (<globs>), <N> changed
+paths since stamped tree <12 characters>` before `gate: running <command>`. The Stop hook checks
+stamps by tree hash only, so it accepts a tree stamped by a scoped run.
 
 #### The tree lock
 
@@ -501,3 +551,64 @@ every agent worktree is left to `write`.
   scope file itself; the sandbox is the floor.
 - The main checkout is never fenced, so a path there is judged by `write` alone, from any session.
 - Route-handler types are not globbable. The conformance review covers them.
+
+### reread
+
+`hooks/policy/reread.sh` denies a second full read of a file that has not changed. A re-read of
+unchanged content adds nothing to the context: the model has it, or can ask for a range. Measured
+over 1,868 `Read` calls, 845 (45%) re-read a file already read in the same session. The policy acts
+on Claude `Read` calls only (`tool` is `read`); Codex has no such tool.
+
+Passes:
+
+- The first full read of a file.
+- A read with `offset`, `limit` or `pages` (`ranged` true), always.
+- A file under 2,000 bytes, a missing file and a directory.
+- A file whose content changed since the last full read (its `cksum` differs). The count starts
+  over.
+- A call with no session id. The policy writes nothing then.
+- The third full read of the same unchanged file. The denial is given once per version.
+
+Denies the second full read of an unchanged file, with: `reread denied: <path> is unchanged since
+your full read earlier in this session. Use the content you have, or read a range with offset and
+limit. A repeat full read passes.`
+
+State is one file per path under `${TMPDIR:-/tmp}/countersign-reread/<cksum of session_id and
+agent_id>/`. It holds the content `cksum` and whether a denial was given for it. A subagent has its
+own folder, so its first full read of a file the main session read passes. Context compaction drops
+what the model read, so the [session-state](#session-state) hook clears the session's main folder on
+compact and clear.
+
+Limits. The policy cannot see content that left the context by other means. A write to the file
+through the shell changes the `cksum`, so the next read passes.
+
+### session-state
+
+`bin/session-state` is a Claude `SessionStart` hook, not a policy: it runs outside `bin/harness-hook`
+and has no neutral event. It reads the payload (`cwd`, `session_id`, `source`) and prints one block
+into the session's context, so no handoff needs to carry git state:
+
+```
+Git state at session start:
+branch: main...origin/main [ahead 1]
+staged 0, unstaged 2, untracked 30
+paths: a.txt, b.txt, c.txt, d.txt, e.txt and 27 more
+worktrees 4: /repo, /repo-wt-1, /repo-wt-2 and 1 more
+stashes 2
+```
+
+Rules:
+
+- Outside a git work tree it prints nothing and exits 0. Without `jq` it does the same.
+- The block is about 300 bytes and never more than 600: the output is cut at 600 bytes. Lists
+  show five paths and three worktrees, each path shortened to 40 characters from the left, then
+  `and N more`.
+- It prints counts, branch, upstream and paths only. It never prints file contents or a remote URL.
+- On `source` `compact` or `clear` it removes the session's main re-read folder (see
+  [reread](#reread)) before it prints. It removes nothing else.
+- Claude only. Codex keeps its own hooks and gets no `SessionStart` entry.
+
+Limit. The re-read folder name is a `cksum` of the session id and the agent id, so a hook that
+knows only the session id can compute the main session's folder (empty agent id) and none of a
+subagent's. Subagent folders stay until the temporary folder is cleaned. A subagent has its own
+context, which a main-session compaction does not touch.

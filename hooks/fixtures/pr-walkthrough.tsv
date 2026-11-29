@@ -2,8 +2,6 @@ case	event	tool	input	setup	expect
 fill-no-ui-allowed	pre_tool	shell	gh pr create --fill	no-ui	allow
 fill-no-base-allowed	pre_tool	shell	gh pr create --fill	no-base	allow
 walkthrough-pr-list-allowed	pre_tool	shell	gh pr list	ui	allow
-body-link-allowed	pre_tool	shell	gh pr create --title t --body 'Walkthrough: https://example.com/w'	ui	allow
-absolute-gh-allowed	pre_tool	shell	/opt/homebrew/bin/gh pr create --body 'See the WALKTHROUGH at https://example.com/w'	ui	allow
 body-file-allowed	pre_tool	shell	gh pr create --title t --body-file body.md	ui-body	allow
 short-body-file-allowed	pre_tool	shell	gh pr create -F body.md	ui-body	allow
 fill-ui-denied	pre_tool	shell	gh pr create --fill	ui	deny
@@ -13,3 +11,14 @@ walkthrough-without-link-denied	pre_tool	shell	gh pr create --body 'Walkthrough 
 link-without-walkthrough-denied	pre_tool	shell	gh pr create --body 'Screens: https://example.com/a.png'	ui	deny
 styles-fill-denied	pre_tool	shell	gh pr create --fill	styles	deny
 bare-body-file-denied	pre_tool	shell	gh pr create -F body.md	ui-body-bare	deny
+body-file-link-allowed	pre_tool	shell	gh pr create --body-file body.md	ui-body-link-only	allow
+absolute-gh-allowed	pre_tool	shell	/opt/homebrew/bin/gh pr create --body-file body.md	ui-body	allow
+repo-flag-body-file-allowed	pre_tool	shell	gh -R o/r pr create --body-file body.md	ui-body	allow
+no-walkthrough-needed-denied	pre_tool	shell	gh pr create --body-file body.md	ui-body-refused	deny
+refused-section-with-link-denied	pre_tool	shell	gh pr create --body-file body.md	ui-body-refused-link	deny
+link-after-next-heading-denied	pre_tool	shell	gh pr create --body-file body.md	ui-body-link-after-heading	deny
+inline-loose-walkthrough-denied	pre_tool	shell	gh pr create --body 'Walkthrough: https://example.com/w'	ui	deny
+short-repo-flag-denied	pre_tool	shell	gh -R o/r pr create --fill	ui	deny
+long-repo-flag-denied	pre_tool	shell	gh --repo o/r pr create --fill	ui	deny
+repo-equals-flag-denied	pre_tool	shell	gh --repo=o/r pr create --fill	ui	deny
+repo-flag-pr-list-allowed	pre_tool	shell	gh -R o/r pr list	ui	allow

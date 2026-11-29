@@ -1,0 +1,90 @@
+#!/bin/sh
+set -eu
+
+maximum_bytes=600
+listed_changes=5
+listed_worktrees=3
+path_width=40
+
+command -v jq >/dev/null 2>&1 || exit 0
+
+payload=$(cat)
+field() {
+  printf '%s' "$payload" | jq -r "$1 // empty" 2>/dev/null || true
+}
+
+session=$(field '.session_id')
+source_kind=$(field '.source')
+start_dir=$(field '.cwd')
+[ -n "$start_dir" ] || start_dir=$(pwd)
+
+case $source_kind in
+  compact | clear)
+    if [ -n "$session" ]; then
+      session_key=$(printf '%s %s' "$session" "" | cksum | cut -d ' ' -f 1)
+      rm -rf "${TMPDIR:-/tmp}/countersign-reread/$session_key"
+    fi
+    ;;
+esac
+
+git -C "$start_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
+[ "$(git -C "$start_dir" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || exit 0
+
+shorten='
+  function shorten(path) {
+    if (length(path) > width) return "..." substr(path, length(path) - width + 4)
+    return path
+  }
+'
+
+status=$(git -C "$start_dir" status --porcelain=v1 --branch 2>/dev/null || true)
+branch_line=$(printf '%s\n' "$status" | sed -n '1s/^## //p')
+changes=$(printf '%s\n' "$status" | sed '1d' | sed '/^$/d')
+
+counts=$(printf '%s\n' "$changes" | awk '
+  NF == 0 { next }
+  /^\?\?/ { untracked++; next }
+  { if (substr($0, 1, 1) != " ") staged++; if (substr($0, 2, 1) != " ") unstaged++ }
+  END { printf "%d %d %d", staged, unstaged, untracked }
+')
+staged=${counts%% *}
+rest=${counts#* }
+unstaged=${rest%% *}
+untracked=${rest#* }
+
+change_total=$(printf '%s\n' "$changes" | awk 'NF { count++ } END { print count + 0 }')
+change_paths=$(printf '%s\n' "$changes" | awk -v width="$path_width" -v limit="$listed_changes" "$shorten"'
+  NF == 0 { next }
+  ++shown <= limit { path = substr($0, 4); sub(/.* -> /, "", path); names = names (shown > 1 ? ", " : "") shorten(path) }
+  END { printf "%s", names }
+')
+
+worktree_paths=$(git -C "$start_dir" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+worktree_total=$(printf '%s\n' "$worktree_paths" | awk 'NF { count++ } END { print count + 0 }')
+worktree_names=$(printf '%s\n' "$worktree_paths" | awk -v width="$path_width" -v limit="$listed_worktrees" "$shorten"'
+  NF == 0 { next }
+  ++shown <= limit { names = names (shown > 1 ? ", " : "") shorten($0) }
+  END { printf "%s", names }
+')
+
+stash_total=$(git -C "$start_dir" stash list 2>/dev/null | awk 'END { print NR + 0 }')
+
+more() {
+  [ "$1" -gt "$2" ] || return 0
+  printf ' and %d more' "$(($1 - $2))"
+}
+
+{
+  echo "Git state at session start:"
+  echo "branch: $branch_line"
+  echo "staged $staged, unstaged $unstaged, untracked $untracked"
+  if [ "$change_total" -gt 0 ]; then
+    echo "paths: $change_paths$(more "$change_total" "$listed_changes")"
+  fi
+  if [ "$worktree_total" -gt 1 ]; then
+    echo "worktrees $worktree_total: $worktree_names$(more "$worktree_total" "$listed_worktrees")"
+  else
+    echo "worktrees $worktree_total"
+  fi
+  echo "stashes $stash_total"
+} | head -c "$maximum_bytes"

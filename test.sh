@@ -40,6 +40,10 @@ for agent in "$root"/agents/*.md; do
   echo "$frontmatter" | grep -q '^model: ' || fail "agents/$name.md does not set a model"
   echo "$frontmatter" | grep -qE '^effort: (low|medium|high|xhigh|max)$' || fail "agents/$name.md does not set an effort of low, medium, high, xhigh or max"
   echo "$frontmatter" | grep -qE '^autoCompactWindow: [0-9]+$' || fail "agents/$name.md does not set autoCompactWindow as a plain integer of tokens"
+  echo "$frontmatter" | grep -qx 'omitClaudeMd: true' || fail "agents/$name.md does not set omitClaudeMd: true"
+  standing=$(awk '/^## Standing rules$/ { on = 1 } on && /^## / && !/^## Standing rules$/ { exit } on { print }' "$agent" | wc -c | tr -d ' ')
+  [ "$standing" -gt 0 ] || fail "agents/$name.md has no ## Standing rules section"
+  [ "$standing" -le 1229 ] || fail "agents/$name.md has a ## Standing rules section of $standing bytes, over 1229"
   if echo "$frontmatter" | grep -q '^skills: *[^ ]'; then
     fail "agents/$name.md lists its skills inline; write them as a YAML list so this test can check them"
   fi
@@ -58,13 +62,14 @@ grep -q "@$root/rules/code.md" "$home/.claude/CLAUDE.md" || fail "CLAUDE.md was 
 [ "$(readlink "$home/.local/bin/statusline")" = "$root/bin/statusline" ] || fail "statusline is not linked into ~/.local/bin"
 [ "$(readlink "$home/.local/bin/gh")" = "$root/bin/gh" ] || fail "gh is not linked into ~/.local/bin"
 [ "$(readlink "$home/.local/bin/harness-hook")" = "$root/bin/harness-hook" ] || fail "harness-hook is not linked into ~/.local/bin"
+[ "$(readlink "$home/.local/bin/session-state")" = "$root/bin/session-state" ] || fail "session-state is not linked into ~/.local/bin"
 codex_block_expected=$(printf '%s\n' '# BEGIN countersign-skills: install.sh manages this block' 'model_auto_compact_token_limit = 200000' 'approval_policy = "never"' 'sandbox_mode = "workspace-write"' '# END countersign-skills')
 [ "$(cat "$home/.codex/config.toml")" = "$codex_block_expected" ] || fail "a fresh .codex did not get exactly the managed config.toml block"
 codex_hook_command=$(jq -r '.hooks.Stop[0].hooks[0].command' "$root/codex/hooks.json")
 jq -e --arg cmd "$codex_hook_command" '(.hooks | keys) == ["PreToolUse","Stop","SubagentStop"] and ([.hooks[][].hooks[].command] | unique) == [$cmd] and .hooks.PreToolUse[0].matcher == "Bash|apply_patch|Edit|Write"' "$home/.codex/hooks.json" >/dev/null || fail "a fresh .codex did not get the hook entries from codex/hooks.json"
 HOME=$fake sh -c "$codex_hook_command" </dev/null || fail "the Codex hook command did not fail open without harness-hook"
 settings_json="$home/.claude/settings.json"
-jq -e '(.hooks.Stop | length) == 2 and (.hooks.Stop | map(.hooks[0].command) | index("mine-stop") != null) and (.hooks.PreToolUse | length) == 1 and (.hooks.SubagentStop | length) == 1 and .theme == "light" and .worktree.baseRef == "head" and .sandbox.enabled == true and (.permissions.allow | index("Read(//kept)") != null) and (.permissions.allow | index("mcp__context7") != null) and (.permissions.ask | index("Bash(kept-ask *)") != null) and (.permissions.ask == ["Bash(kept-ask *)"]) and (.permissions.deny | index("Read(~/.ssh/**)") != null) and (.sandbox.filesystem.denyRead | index("~/.ssh") != null)' "$settings_json" >/dev/null || fail "settings.json was not merged from settings/claude.json"
+jq -e '(.hooks.SessionStart | length) == 1 and (.hooks.Stop | length) == 2 and (.hooks.Stop | map(.hooks[0].command) | index("mine-stop") != null) and (.hooks.PreToolUse | length) == 1 and (.hooks.SubagentStop | length) == 1 and .theme == "light" and .worktree.baseRef == "head" and .sandbox.enabled == true and (.permissions.allow | index("Read(//kept)") != null) and (.permissions.allow | index("mcp__context7") != null) and (.permissions.ask | index("Bash(kept-ask *)") != null) and (.permissions.ask == ["Bash(kept-ask *)"]) and (.permissions.deny | index("Read(~/.ssh/**)") != null) and (.sandbox.filesystem.denyRead | index("~/.ssh") != null)' "$settings_json" >/dev/null || fail "settings.json was not merged from settings/claude.json"
 jq -e '(.permissions.deny | index("Read(**/.env)") != null) and ([.permissions.deny[] | select(test("^Read\\((\\*\\*/)?\\.env(\\.\\*)?\\)$"))] == ["Read(**/.env)"]) and ([.sandbox.filesystem.allowRead[]? | select(contains(".env"))] == [])' "$settings_json" >/dev/null || fail "settings.json must deny .env at any depth by name, never .env.* (it hides .env.example) or root-only rules, and needs no .env allowRead"
 jq -e '(.hooks.SessionEnd | length) == 3 and (.hooks.SessionEnd | map(.hooks[0].command) | index("mine") != null)' "$settings_json" >/dev/null || fail "settings.json replaced the SessionEnd hook the user had instead of joining it"
 proj="$home/proj"
@@ -98,14 +103,21 @@ if user_tmp=$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null); then
   jq -e --arg t "${user_tmp%/}" '.sandbox.filesystem.allowWrite | index($t) != null' "$settings_json" >/dev/null || fail "settings.json does not let the sandbox write the macOS user temp folder"
 fi
 grep -q '^## Code$' "$home/.codex/AGENTS.md" || fail "AGENTS.md does not expand the code rule"
-grep -q '^## Planning and orchestration$' "$home/.codex/AGENTS.md" || fail "AGENTS.md lacks the orchestration rule, which Codex needs for orchestrate's routing table"
+grep -q '^## Planning and orchestration$' "$home/.codex/AGENTS.md" || fail "AGENTS.md lacks the orchestration rule, which tells Codex to invoke orchestrate"
 grep -q '^## Memory$' "$home/.codex/AGENTS.md" && fail "AGENTS.md took the memory rule, which rules.tsv keeps for Claude Code"
 grep -q '^@' "$home/.codex/AGENTS.md" && fail "AGENTS.md kept an unexpanded import"
+grep -qF "\`$root/rules/reference/responses.md\`" "$home/.codex/AGENTS.md" || fail "AGENTS.md does not name the responses detail by its absolute path"
+grep -qF '`reference/' "$home/.codex/AGENTS.md" && fail "AGENTS.md kept a relative reference path"
 cut -f1 "$root/rules.tsv" | while read -r rule; do
   [ -f "$root/rules/$rule.md" ] || fail "rules.tsv lists $rule but rules/$rule.md is missing"
 done
 for file in "$root"/rules/*.md; do
   grep -q "^$(basename "$file" .md)$(printf '\t')" "$root/rules.tsv" || fail "rules.tsv does not list $(basename "$file")"
+done
+rules_bytes=$(awk -F "$tab" '{ split($2, agents, ","); for (i in agents) if (agents[i] == "claude") print $1 }' "$root/rules.tsv" | while read -r rule; do cat "$root/rules/$rule.md"; done | wc -c | tr -d ' ')
+[ "$rules_bytes" -le 3072 ] || fail "the rules rules.tsv marks for claude total $rules_bytes bytes, over 3072"
+for path in $(grep -ohE 'reference/[A-Za-z0-9_-]+\.md' "$root"/rules/*.md | sort -u); do
+  [ -f "$root/rules/$path" ] || fail "a rule names rules/$path, which does not exist"
 done
 local_line='If `local.md` exists next to this file, read it; where it disagrees with this file, it wins.'
 for skill in "$root"/skills/*/; do
@@ -636,7 +648,7 @@ HOME=$unhome CLAUDE_CONFIG_DIR= "$root/uninstall.sh" >/dev/null
 [ "$(cat "$unhome/.claude/CLAUDE.md")" = 'my own instructions' ] || fail "uninstall.sh did not put back the original CLAUDE.md"
 [ ! -e "$unhome/.codex/AGENTS.md" ] || fail "uninstall.sh left a generated AGENTS.md"
 [ ! -e "$unhome/.codex/config.toml" ] && [ ! -e "$unhome/.codex/hooks.json" ] || fail "uninstall.sh left the Codex config.toml or hooks.json that the install had created"
-jq -e '.theme == "light" and .worktree.baseRef == "mine" and .permissions.allow == ["Read(//mine)"] and .hooks.Stop == [{"hooks": [{"type": "command", "command": "mine-stop"}]}] and ((.hooks | has("SessionEnd") or has("PreToolUse") or has("SubagentStop")) | not) and .model == "added-later" and .permissions.defaultMode == "changed-later" and (has("sandbox") | not) and (.permissions | has("deny") | not)' "$unsettings" >/dev/null || fail "uninstall.sh did not remove exactly the merged settings"
+jq -e '.theme == "light" and .worktree.baseRef == "mine" and .permissions.allow == ["Read(//mine)"] and .hooks.Stop == [{"hooks": [{"type": "command", "command": "mine-stop"}]}] and ((.hooks | has("SessionStart") or has("SessionEnd") or has("PreToolUse") or has("SubagentStop")) | not) and .model == "added-later" and .permissions.defaultMode == "changed-later" and (has("sandbox") | not) and (.permissions | has("deny") | not)' "$unsettings" >/dev/null || fail "uninstall.sh did not remove exactly the merged settings"
 ls "$unhome"/.config/countersign/skills/backups/*/claude-settings/settings.json >/dev/null 2>&1 || fail "uninstall.sh did not back up settings.json first"
 copies_before=$(awk -F "$tab" '!seen[$1 FS $2]++' "$copyhome/.config/countersign/skills/manifest.tsv" | wc -l)
 HOME=$copyhome CLAUDE_CONFIG_DIR= "$root/uninstall.sh" >/dev/null

@@ -3,7 +3,23 @@
 Read this at Step 2, before you write the plan, and at Step 8, before you land.
 
 The plan the user approves binds the run. Builders do what its slices say. Anything it does not
-say is a deviation: the unit stops, and the user decides in the next planning session.
+say is a deviation: the unit stops and parks, and the user decides in the closing summary.
+
+## The plan file
+
+The file opens with the spec, then the slices:
+
+- `## Problem`: what is wrong or missing, for the user.
+- `## Solution`: what changes, from the user's side.
+- `## Stories`: as a user, I can ...; optional for a one-slice plan.
+- `## Decisions`: each question with its options, recommendation and `Answer:` line.
+- `## Testing`: what proves it, through the public seam.
+- `## Out of scope`: what the plan leaves alone.
+- `## Done when`: the observable end state, at least one line. `plan-lint check` requires it
+  before the first slice.
+- `## Not yet specified`: optional; what stays open and parks its slices.
+
+The closing summary names each slice by its heading, not only by its id.
 
 ## A slice
 
@@ -16,12 +32,15 @@ to the next line that starts with `#`, `##` or `###`.
 - Sensitive: `package.json`: adds zod, Q1
 - Acceptance: a wrong password shows the error under the field
 - Evidence: `pnpm test auth` passes
+- Delivers: a user sees why the login failed
 - Out of scope: password reset
 ```
 
 - The heading is `### Slice NN: <commit message>`. NN is two digits and unique in the plan.
 - Field lines start at column 0 and may repeat. `Acceptance:`, `Evidence:` and `Out of scope:`
   each need text. A slice needs all three.
+- `Delivers:` is optional: what the slice gives the user, in one line.
+- `Blocked by:` is optional: `Slice NN`, comma separated. Each id must be a slice in the plan.
 - `Scope:` lists the paths the slice may change, as backticked globs.
 - `Sensitive:` names a sensitive path the slice must change: backticked globs, then the reason.
   It widens the slice's scope by those globs.
@@ -56,8 +75,11 @@ globs already match:
   unchanged since its approval.
 
 An answer is `Answer:` plus the decision text. `approve` refuses an `Answer:` line, in the forms
-`Answer:`, `- Answer:`, `**Answer:**` and `> Answer:`, whose text is empty or starts with
-`(pending`.
+`Answer:`, `- Answer:`, `**Answer:**` and `> Answer:`, whose text is empty, starts with
+`(pending`, or is a placeholder: `tbd`, `todo`, `?`, `??`, `...`, `-`, `n/a`, `pending` or
+`none yet`, in any case, with surrounding `*`, `_` or backticks ignored. A question heading
+(`##` to `####`, then `Q<number>`) needs an `Answer:` line before the next heading of its level
+or above.
 
 The hash covers the plan without its `Approved:` line, which is a line of the form
 `Approved: <64 hex digits> <date>`. Any other line that starts with `Approved:` is plan text.

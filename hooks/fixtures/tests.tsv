@@ -1,0 +1,17 @@
+case	event	tool	input	setup	expect
+vitest-bare-denied	pre_tool	shell	vitest	gate-line	deny
+vitest-run-denied	pre_tool	shell	vitest run	gate-line	deny
+pnpm-test-denied	pre_tool	shell	pnpm test	gate-line	deny
+pnpm-test-dashes-denied	pre_tool	shell	pnpm test -- --run	gate-line	deny
+npm-run-test-denied	pre_tool	shell	npm run test	gate-line	deny
+env-prefix-denied	pre_tool	shell	CI=1 pnpm vitest run	gate-line	deny
+filter-denied	pre_tool	shell	pnpm --filter web test	gate-line	deny
+cd-then-vitest-denied	pre_tool	shell	cd app && vitest	gate-line	deny
+vitest-file-allowed	pre_tool	shell	vitest run src/a.test.ts	gate-line	allow
+vitest-name-allowed	pre_tool	shell	pnpm vitest -t "login"	gate-line	allow
+pnpm-test-file-allowed	pre_tool	shell	pnpm test src/a	gate-line	allow
+jest-file-allowed	pre_tool	shell	npx jest path/x.test.js	gate-line	allow
+lint-allowed	pre_tool	shell	pnpm lint	gate-line	allow
+echo-allowed	pre_tool	shell	echo pnpm test	gate-line	allow
+no-gate-line-allowed	pre_tool	shell	vitest	no-gate-line	allow
+no-instruction-file-allowed	pre_tool	shell	vitest	-	allow

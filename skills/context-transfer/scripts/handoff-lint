@@ -1,0 +1,206 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  echo "usage: handoff-lint [--external] <handoff> [<reference>...]" >&2
+  exit 2
+}
+
+external=0
+if [ "${1:-}" = "--external" ]; then
+  external=1
+  shift
+fi
+[ "$#" -ge 1 ] || usage
+
+handoff=$1
+shift
+if [ ! -f "$handoff" ] || [ ! -r "$handoff" ]; then
+  echo "handoff-lint: cannot read $handoff" >&2
+  exit 2
+fi
+
+problems=$(mktemp "${TMPDIR:-/tmp}/handoff-lint.XXXXXX")
+trap 'rm -f "$problems"' EXIT
+
+bytes=$(wc -c <"$handoff" | tr -d ' ')
+if [ "$external" -eq 0 ] && [ "$bytes" -gt 2048 ]; then
+  echo "handoff-lint: $handoff:1: $bytes bytes, the cap is 2048" >>"$problems"
+fi
+
+HANDOFF=$handoff LC_ALL=C awk '
+  BEGIN {
+    names[1] = "Goal"; names[2] = "Decisions"; names[3] = "State delta"; names[4] = "Traps"
+    names[5] = "Open questions"; names[6] = "Next steps"; names[7] = "Pointers"
+    caps[1] = 300; caps[2] = 600; caps[3] = 300; caps[4] = 300; caps[5] = 300; caps[6] = 300; caps[7] = 150
+    for (i = 1; i <= 7; i++) index_of[names[i]] = i
+    current = 0
+    last = 0
+    steps = 0
+    ranges = 0
+  }
+  function report(line, text) {
+    printf "handoff-lint: %s:%d: %s\n", ENVIRON["HANDOFF"], line, text
+  }
+  function close_section() {
+    if (current > 0 && section_bytes > caps[current]) {
+      report(section_line, "section " names[current] " is " section_bytes " bytes, the cap is " caps[current])
+    }
+  }
+  function is_sha(token) {
+    return length(token) >= 7 && length(token) <= 40 && token ~ /^[0-9a-f]+$/ && token ~ /[0-9]/ && token ~ /[a-f]/
+  }
+  function scan_shas(line, text,   rest, offset, count, i, gap) {
+    rest = text
+    offset = 0
+    count = 0
+    while (match(rest, /[A-Za-z0-9]+/)) {
+      count++
+      tok[count] = substr(rest, RSTART, RLENGTH)
+      start[count] = offset + RSTART
+      stop[count] = offset + RSTART + RLENGTH
+      offset += RSTART + RLENGTH - 1
+      rest = substr(rest, RSTART + RLENGTH)
+    }
+    for (i = 1; i <= count; i++) {
+      if (!is_sha(tok[i])) continue
+      if (i < count && is_sha(tok[i + 1])) {
+        gap = substr(text, stop[i], start[i + 1] - stop[i])
+        if (gap == ".." || gap == "...") {
+          ranges++
+          if (ranges > 1) report(line, "second SHA range " tok[i] gap tok[i + 1] ", only one base..head range is allowed")
+          i++
+          continue
+        }
+      }
+      report(line, "SHA " tok[i] ", write one base..head range at most")
+    }
+  }
+  {
+    text = $0
+    sub(/\r$/, "", text)
+    scan_shas(FNR, text)
+    if (text ~ /^## /) {
+      close_section()
+      name = substr(text, 4)
+      sub(/[ \t]+$/, "", name)
+      current = 0
+      section_bytes = 0
+      section_line = FNR
+      if (!(name in index_of)) {
+        report(FNR, "unknown heading ## " name)
+        next
+      }
+      idx = index_of[name]
+      if (seen[idx]) {
+        report(FNR, "duplicate heading ## " name)
+        next
+      }
+      seen[idx] = 1
+      if (idx < last) report(FNR, "heading ## " name " is out of order")
+      else last = idx
+      current = idx
+      steps = 0
+      next
+    }
+    if (current > 0) {
+      section_bytes += length($0) + 1
+      if (names[current] == "Next steps" && (text ~ /^[1-9]\./ || text ~ /^- /)) {
+        steps++
+        if (steps == 5) report(FNR, "more than 4 items under Next steps")
+      }
+    }
+  }
+  END {
+    close_section()
+    if (!seen[1]) report(1, "missing required section ## Goal")
+    if (!seen[6]) report(1, "missing required section ## Next steps")
+  }
+' "$handoff" >>"$problems"
+
+if [ "$external" -eq 0 ]; then
+  references=$(mktemp "${TMPDIR:-/tmp}/handoff-lint-refs.XXXXXX")
+  trap 'rm -f "$problems" "$references"' EXIT
+  if [ "$#" -gt 0 ]; then
+    for reference in "$@"; do
+      if [ ! -f "$reference" ] || [ ! -r "$reference" ]; then
+        echo "handoff-lint: cannot read $reference" >&2
+        exit 2
+      fi
+      printf '%s\n' "$reference" >>"$references"
+    done
+  else
+    user_rules="$HOME/.claude/CLAUDE.md"
+    if [ -f "$user_rules" ]; then
+      printf '%s\n' "$user_rules" >>"$references"
+      grep '^@' "$user_rules" 2>/dev/null | while IFS= read -r import; do
+        path=${import#@}
+        case $path in
+          \~/*) path="$HOME/${path#\~/}" ;;
+        esac
+        [ -f "$path" ] && printf '%s\n' "$path"
+      done >>"$references" || true
+    fi
+    top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+    if [ -n "$top" ] && [ -f "$top/CLAUDE.md" ]; then
+      printf '%s\n' "$top/CLAUDE.md" >>"$references"
+    fi
+    for skill in "$HOME"/.claude/skills/*/SKILL.md; do
+      [ -f "$skill" ] && printf '%s\n' "$skill" >>"$references"
+    done
+  fi
+
+  if [ -s "$references" ]; then
+    REFERENCES=$references HANDOFF=$handoff LC_ALL=C awk '
+      function gram(words, from) {
+        return words[from] " " words[from + 1] " " words[from + 2] " " words[from + 3] " " words[from + 4] " " words[from + 5] " " words[from + 6] " " words[from + 7]
+      }
+      function normalize(text) {
+        text = tolower(text)
+        gsub(/[^a-z0-9]+/, " ", text)
+        return text
+      }
+      {
+        words = split(normalize($0), parts, " ")
+        for (i = 1; i <= words; i++) {
+          count++
+          handoff_word[count] = parts[i]
+          handoff_line[count] = FNR
+        }
+        last_line = FNR
+      }
+      END {
+        for (i = 1; i + 7 <= count; i++) {
+          key = gram(handoff_word, i)
+          handoff_lines[key] = handoff_lines[key] " " handoff_line[i]
+        }
+        while ((getline path < ENVIRON["REFERENCES"]) > 0) {
+          reference_count = 0
+          delete reference_word
+          while ((getline text < path) > 0) {
+            words = split(normalize(text), parts, " ")
+            for (i = 1; i <= words; i++) {
+              reference_count++
+              reference_word[reference_count] = parts[i]
+              if (reference_count < 8) continue
+              key = gram(reference_word, reference_count - 7)
+              if (!(key in handoff_lines)) continue
+              matched = split(handoff_lines[key], lines, " ")
+              for (j = 1; j <= matched; j++) if (!(lines[j] in hit)) hit[lines[j]] = path
+            }
+          }
+          close(path)
+        }
+        for (line = 1; line <= last_line; line++) {
+          if (line in hit) printf "handoff-lint: %s:%d: eight or more words copied from %s\n", ENVIRON["HANDOFF"], line, hit[line]
+        }
+      }
+    ' "$handoff" >>"$problems"
+  fi
+fi
+
+if [ -s "$problems" ]; then
+  cat "$problems" >&2
+  exit 1
+fi
+echo "handoff-lint: ok, $bytes bytes"

@@ -6,6 +6,7 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/test-hooks.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
+mkdir -p "$work/state"
 failures=0
 hook_home=
 hook_path=
@@ -85,6 +86,43 @@ provider_json() {
             done
           fi
           ;;
+        read)
+          if [ "$provider" = codex ]; then
+            return 0
+          fi
+          if [ -z "$input" ]; then
+            fail "a read row has no path"
+            return 1
+          fi
+          for read_word in $input; do
+            read_path=${read_word%%:*}
+            read_flags=
+            case $read_word in
+              *:*) read_flags=${read_word#*:} ;;
+            esac
+            case $read_path in
+              /*) ;;
+              *) read_path=$cwd/$read_path ;;
+            esac
+            read_agent=
+            read_ranged=false
+            for read_flag in $(printf '%s' "$read_flags" | tr ',' ' '); do
+              case $read_flag in
+                ranged) read_ranged=true ;;
+                agent=*) read_agent=${read_flag#agent=} ;;
+                change) printf 'change %s\n' "$read_path" ;;
+                *)
+                  fail "unknown read flag '$read_flag'"
+                  return 1
+                  ;;
+              esac
+            done
+            jq -nc --arg cwd "$cwd" --arg path "$read_path" --arg agent "$read_agent" --argjson ranged "$read_ranged" '
+              {session_id: "s1", cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Read",
+               tool_input: ({file_path: $path} + (if $ranged then {offset: 10, limit: 20} else {} end))}
+              + (if $agent != "" then {agent_id: $agent} else {} end)'
+          done
+          ;;
         *)
           fail "unknown tool '$tool' for a pre_tool row"
           return 1
@@ -124,6 +162,8 @@ run_hook() {
       PATH=$hook_path
       export PATH
     fi
+    TMPDIR=$work/state
+    export TMPDIR
     printf '%s' "$3" | HARNESS_HOOK_POLICIES=$2 "$hook_bin" "$1" 2>"$work/stderr"
   ) || hook_status=$?
   hook_err=$(cat "$work/stderr")
@@ -158,12 +198,24 @@ decide() {
   esac
   result=allow
   printf '%s\n' "$payloads" >"$work/payloads"
+  last_only=false
+  case $payloads in
+    *'"tool_name":"Read"'*) last_only=true ;;
+  esac
   while IFS= read -r line; do
     [ -n "$line" ] || continue
+    case $line in
+      "change "*)
+        printf 'changed\n' >>"${line#change }"
+        continue
+        ;;
+    esac
     run_hook "$provider" "$policies" "$line"
     one=$(verdict "$kind")
     if [ "$one" = bad ]; then
       result=bad
+    elif [ "$last_only" = true ] && [ "$result" != bad ]; then
+      result=$one
     elif [ "$one" = deny ] && [ "$result" != bad ]; then
       result=deny
     fi
@@ -236,6 +288,9 @@ run_fixture() {
     fi
     hook_home=$row_home
     for provider in claude codex; do
+      if [ "$tool" = read ] && [ "$provider" = codex ]; then
+        continue
+      fi
       payloads=$(provider_json "$provider" "$event" "$tool" "$row_input" "$row_cwd") || {
         fail "$case_name via $provider: the row is not valid"
         continue
@@ -393,9 +448,11 @@ done
 
 neutral() {
   jq -nc --arg provider "$1" --arg event "$2" --arg tool "$3" --arg tool_name "$4" \
-    --arg command "$5" --argjson paths "$6" --arg cwd "$7" --argjson subagent "$8" '
+    --arg command "$5" --argjson paths "$6" --arg cwd "$7" --argjson subagent "$8" \
+    --argjson read "${9:-[]}" --argjson ranged "${10:-false}" --arg agent_id "${11:-}" '
     {provider: $provider, event: $event, tool: $tool, tool_name: $tool_name, command: $command,
-     paths: ($paths | unique), cwd: $cwd, session_id: "s1", subagent: $subagent, stop_hook_active: false}'
+     paths: ($paths | unique), read: $read, ranged: $ranged, agent_id: $agent_id, cwd: $cwd,
+     session_id: "s1", subagent: $subagent, stop_hook_active: false}'
 }
 
 assert_event() {
@@ -426,9 +483,13 @@ assert_event "claude NotebookEdit" claude \
   "$(payload claude PreToolUse NotebookEdit "$schema_cwd" '' "$schema_cwd/n.ipynb" false)" \
   "$(neutral claude pre_tool edit NotebookEdit '' "[\"$schema_cwd/n.ipynb\"]" "$schema_cwd" false)"
 
-assert_event "claude Read maps to other" claude \
+assert_event "claude Read" claude \
   "$(payload claude PreToolUse Read "$schema_cwd" '' "$schema_cwd/r.txt" false)" \
-  "$(neutral claude pre_tool other Read '' '[]' "$schema_cwd" false)"
+  "$(neutral claude pre_tool read Read '' '[]' "$schema_cwd" false "[\"$schema_cwd/r.txt\"]" false '')"
+
+ranged_payload=$(jq -nc --arg cwd "$schema_cwd" '{session_id: "s1", cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Read", agent_id: "a9", tool_input: {file_path: "r.txt", pages: "1-2"}}')
+assert_event "claude ranged Read from a subagent" claude "$ranged_payload" \
+  "$(neutral claude pre_tool read Read '' '[]' "$schema_cwd" false "[\"$schema_cwd/r.txt\"]" true a9)"
 
 assert_event "codex view_image maps to other" codex \
   "$(payload codex PreToolUse view_image "$schema_cwd" '' "$schema_cwd/i.png" false)" \
@@ -475,7 +536,7 @@ assert_event "claude Stop" claude \
 
 assert_event "claude SubagentStop" claude \
   "$(provider_json claude subagent_stop - - "$schema_cwd")" \
-  "$(neutral claude stop none '' '' '[]' "$schema_cwd" true)"
+  "$(neutral claude stop none '' '' '[]' "$schema_cwd" true '[]' false a1)"
 
 assert_event "codex Stop" codex \
   "$(provider_json codex stop - - "$schema_cwd")" \
@@ -613,7 +674,7 @@ sleep 1
 unset HARNESS_TEST_SWEEPS
 
 settings=$root/claude/settings.json
-expected_matcher='Bash|Edit|Write|MultiEdit|NotebookEdit'
+expected_matcher='Bash|Read|Edit|Write|MultiEdit|NotebookEdit'
 [ "$(jq -r '.hooks.PreToolUse[0].matcher' "$settings")" = "$expected_matcher" ] || fail "claude/settings.json PreToolUse matcher is not $expected_matcher"
 pre_command=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$settings")
 stop_command=$(jq -r '.hooks.Stop[0].hooks[0].command' "$settings")

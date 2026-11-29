@@ -98,9 +98,14 @@ Tell each subagent it may read exactly these, each named absolutely:
 - `<root>/<glossary-file>`: terminology, never-translate list, typography
 
 and may edit ONLY files under `<root>/<messages-folder>/<locale>/` for the locales in its batch.
-It must read each of its locale files before writing: a translator that cannot see the existing
-file re-coins terminology that is already consistent, and nothing in CI can detect terminology
-drift; only a native reader can.
+It must see the existing translations before writing: a translator that cannot see them re-coins
+terminology that is already consistent, and nothing in CI can detect terminology drift; only a
+native reader can.
+
+A file under 8 KB (`wc -c`) is read whole. For a file of 8 KB or more, quote in each prompt the
+parent object of every changed key from the source, taken with `jq 'getpath(<key path>)'` on the
+key's parent. The translator then reads the same parent objects from each of its locale files with
+`jq`, never the whole file.
 
 After the subagents return, confirm where the edits actually landed before trusting any of it:
 
@@ -118,7 +123,8 @@ with yours.
 Every subagent you dispatch reads the glossary, so its size is multiplied by the number of translators.
 Quote the parts that bear on THIS batch directly in the subagent prompt (the terms actually
 appearing in the changed strings, the never-translate list, and the dash rule) and tell the
-subagent to open the file only if it needs something you did not quote.
+subagent that needs more to run `grep -n` for the term in the glossary and read those lines, never
+the whole file.
 
 ## 4. Verify the work yourself
 
