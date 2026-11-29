@@ -75,8 +75,11 @@ globs already match:
   unchanged since its approval.
 
 An answer is `Answer:` plus the decision text. `approve` refuses an `Answer:` line, in the forms
-`Answer:`, `- Answer:`, `**Answer:**` and `> Answer:`, whose text is empty or starts with
-`(pending`.
+`Answer:`, `- Answer:`, `**Answer:**` and `> Answer:`, whose text is empty, starts with
+`(pending`, or is a placeholder: `tbd`, `todo`, `?`, `??`, `...`, `-`, `n/a`, `pending` or
+`none yet`, in any case, with surrounding `*`, `_` or backticks ignored. A question heading
+(`##` to `####`, then `Q<number>`) needs an `Answer:` line before the next heading of its level
+or above.
 
 The hash covers the plan without its `Approved:` line, which is a line of the form
 `Approved: <64 hex digits> <date>`. Any other line that starts with `Approved:` is plan text.

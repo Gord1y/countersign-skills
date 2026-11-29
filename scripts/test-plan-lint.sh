@@ -192,6 +192,43 @@ if [ "$status" -ne 0 ]; then
   fail "answered questions were refused: $status $(cat "$work/out")"
 fi
 
+for form in 'Answer: TBD' '**Answer:** todo' '> Answer: ?' 'Answer: (pending owner)'; do
+  sample "$work/placeholder.md"
+  printf '\n%s\n' "$form" >>"$work/placeholder.md"
+  run approve "$work/placeholder.md"
+  if [ "$status" -ne 1 ] || ! grep -q "unanswered question" "$work/out"; then
+    fail "the placeholder '$form' was approved: $status $(cat "$work/out")"
+  fi
+done
+
+sample "$work/real-answer.md"
+printf '\nAnswer: Yes, backoff\n' >>"$work/real-answer.md"
+run approve "$work/real-answer.md"
+if [ "$status" -ne 0 ]; then
+  fail "a real answer was refused: $status $(cat "$work/out")"
+fi
+
+sample "$work/no-answer.md"
+printf '\n### Q3: retry policy\nFixed delay or backoff?\n' >>"$work/no-answer.md"
+run approve "$work/no-answer.md"
+if [ "$status" -ne 1 ] || ! grep -q "no-answer.md:[0-9]*: question has no Answer: line" "$work/out"; then
+  fail "a question without an Answer: line was approved: $status $(cat "$work/out")"
+fi
+
+sample "$work/q-answered.md"
+printf '\n### Q3\nFixed delay or backoff?\nAnswer: backoff\n' >>"$work/q-answered.md"
+run approve "$work/q-answered.md"
+if [ "$status" -ne 0 ]; then
+  fail "an answered question heading was refused: $status $(cat "$work/out")"
+fi
+
+sample "$work/q-next.md"
+printf '\n### Q3: retry policy\nAnswer: backoff\n### Q4: cache\nTTL?\n' >>"$work/q-next.md"
+run approve "$work/q-next.md"
+if [ "$status" -ne 1 ] || ! grep -q "question has no Answer: line" "$work/out"; then
+  fail "an answer of an earlier question satisfied a later one: $status $(cat "$work/out")"
+fi
+
 sample "$work/middle.md"
 run approve "$work/middle.md"
 sed 's/password reset/profile edit/' "$work/middle.md" >"$work/middle.edited"

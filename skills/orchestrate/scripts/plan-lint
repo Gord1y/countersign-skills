@@ -172,13 +172,44 @@ approve_plan() {
   plan=$1
   check_plan "$plan" >/dev/null || exit 1
   unanswered=$(PLAN=$plan awk '
+    function close_question() {
+      if (question_line > 0 && !question_answered) {
+        printf "plan-lint: %s:%d: question has no Answer: line\n", ENVIRON["PLAN"], question_line
+      }
+      question_line = 0
+    }
+    function is_placeholder(body) {
+      gsub(/^[ \t]+|[ \t]+$/, "", body)
+      while (body ~ /^[*_`]/ || body ~ /[*_`]$/) {
+        sub(/^[*_`]/, "", body)
+        sub(/[*_`]$/, "", body)
+        gsub(/^[ \t]+|[ \t]+$/, "", body)
+      }
+      if (body == "" || body ~ /^\(pending/) return 1
+      return body ~ /^(tbd|todo|\?|\?\?|\.\.\.|-|n\/a|pending|none yet)$/
+    }
     {
-      text = tolower($0)
-      sub(/\r$/, "", text)
+      raw = $0
+      sub(/\r$/, "", raw)
+      text = tolower(raw)
     }
-    text ~ /^[ \t>]*([-*] )?(\*\*)?answer(\*\*)?:(\*\*)?[ \t]*(\(pending.*)?$/ {
-      printf "plan-lint: %s:%d: unanswered question\n", ENVIRON["PLAN"], NR
+    raw ~ /^#+ / {
+      match(raw, /^#+/)
+      level = RLENGTH
+      if (question_line > 0 && level <= question_level) close_question()
+      if (raw ~ /^(##|###|####) Q[0-9]+([ .:)]|$)/) {
+        question_line = NR
+        question_level = level
+        question_answered = 0
+      }
     }
+    match(text, /^[ \t>]*([-*] )?(\*\*)?answer(\*\*)?:(\*\*)?/) {
+      question_answered = 1
+      if (is_placeholder(substr(text, RLENGTH + 1))) {
+        printf "plan-lint: %s:%d: unanswered question\n", ENVIRON["PLAN"], NR
+      }
+    }
+    END { close_question() }
   ' "$plan")
   if [ -n "$unanswered" ]; then
     echo "$unanswered" >&2
