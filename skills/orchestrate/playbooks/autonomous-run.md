@@ -3,6 +3,7 @@
 A task started unattended. It ends in a draft PR and a decision log, with every question parked.
 
 Copy these steps into the todo list. A skipped step stays as `skip: <reason>`.
+A step the attended playbook skips is skipped here with that playbook's reason, as `copy-or-i18n` skips knowledge, review, walkthrough and QA for a catalog-only task; the walls in step 6 stay on.
 
 1. **restate**: the `Goal:` line, with the playbook the task would use if attended.
 2. **research**: as that playbook; read `docs/knowledge/index.md` first.
