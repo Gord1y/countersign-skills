@@ -41,7 +41,7 @@
     },
     {
       "name": "retro",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "agents": [
         "claude",
         "codex",
@@ -218,7 +218,7 @@
     },
     {
       "name": "repo-knowledge",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "agents": [
         "claude",
         "codex",

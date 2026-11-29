@@ -125,10 +125,10 @@ only, each with a path and range. Never include secrets.
 `model: "haiku"`, `effort: "low"`, `run_in_background: false`.
 
 **Under Codex** there is no `Agent` tool. Under T3 Code, dispatch each area as a `delegate_task`
-child with `mode: "wait"`, `target: {providerInstanceId: "codex", model: "gpt-6.1-terra",
-options: {reasoningEffort: "low"}}` and the same brief, which starts by telling the child to
-begin with a fresh context. Without T3 Code, read one area at a time yourself, holding only that
-area's report before the next.
+child with `mode: "wait"`, `target: {providerInstanceId: "claudeAgent", model:
+"claude-haiku-5-5", options: {effort: "low"}}`, the role `agents/researcher.md` and the same
+brief, which starts by telling the child to begin with a fresh context. Without T3 Code, read one
+area at a time yourself, holding only that area's report before the next.
 
 ## Bootstrap
 
