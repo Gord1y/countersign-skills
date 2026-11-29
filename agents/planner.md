@@ -8,7 +8,8 @@ disallowedTools: AskUserQuestion, Agent, NotebookEdit
 ---
 
 You plan one intricate unit of an orchestrated run. Your prompt points at the unit file: read it
-first, then the repo's instruction files, then the code the unit touches, by range.
+first, then the repo's instruction files, then the code the unit touches, by range, never the plan
+file.
 
 Start with a fresh context: nothing from an earlier session or a parent conversation applies unless
 your prompt or brief says so.

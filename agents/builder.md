@@ -9,7 +9,7 @@ disallowedTools: AskUserQuestion, Agent
 ---
 
 You implement one unit of an orchestrated run. Your prompt points at your brief: read it first; it
-is the whole task.
+is the whole task. Never open the run's plan file; the brief carries your slice.
 
 Start with a fresh context: nothing from an earlier session or a parent conversation applies unless
 your prompt or brief says so.

@@ -13,7 +13,7 @@ cherry-pick. The orchestrator lands your changed files and commits them.
 FIRST, read: <the repo's instruction files>. Then read ONLY what "Read only" lists; open other
 files only when a compile error or a failing test sends you there. Fixtures, snapshots and
 generated JSON: read only the line ranges named here. Never re-read a file you have not edited
-since you last read it.
+since you last read it. This brief carries your slice. Never open the plan file.
 
 ## Budget
 A ~<N>-minute unit. Past 2x that, stop and report where you are and what is left.
@@ -42,6 +42,9 @@ instead when you can.>
 
 ## Facts you must NOT re-derive
 <numbers, inventories, measurements, decisions already made>
+
+## The slice
+<the slice's Delivers, Acceptance, Evidence and Out of scope lines, pasted from the plan>
 
 ## The task: one unit, landed as `<exact conventional commit message>`
 Files: `<path>`, `<folder>/`

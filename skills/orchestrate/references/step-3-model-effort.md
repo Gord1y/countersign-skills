@@ -13,11 +13,14 @@ integration itself creates (an overlap you port by hand, a hook failure on your 
 
 - **`sonnet` with effort `medium`, the default,** when the brief names the exact changes: files,
   shapes, decisions.
-- **A planner first** when the implementation is intricate: a cross-cutting refactor, a subtle
-  concurrency or cache interaction, anything where a plausible wrong answer still compiles and
-  passes. Spawn `planner` with `model: "opus"` and `effort: "high"`, pointing at the unit file. Then
-  spawn the builder on `sonnet` with `medium`, or `high` for the hardest units, from the brief plus
-  the spec. Builders never run on opus. Questions the planner writes become `parked` rows in the
+- **A planner first** only when the unit touches 3 or more files or adds or changes a contract (a
+  public API or type, a schema, a migration, a hook payload, a CLI flag), and the implementation is
+  intricate: a cross-cutting refactor, a subtle concurrency or cache interaction, anything where a
+  plausible wrong answer still compiles and passes. Otherwise the builder works from the brief. The
+  planner reads the unit file and the code by range, never the plan file. Spawn `planner` with
+  `model: "opus"` and `effort: "high"`, pointing at the unit file. Then spawn the builder on
+  `sonnet` with `medium`, or `high` for the hardest units, from the brief plus the spec. Builders
+  never run on opus. Questions the planner writes become `parked` rows in the
   decision log, and only that unit parks. The one-line reason for the planner goes into the split
   and the unit table. Not "edge-case heavy": list the cases (Step 5) and skip the planner.
 - **`haiku`** only where a known fan-out skill pins it, such as one translator per locale.
