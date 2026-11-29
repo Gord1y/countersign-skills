@@ -68,7 +68,7 @@ Each playbook names these steps in this order and adds its own delta.
 - **approve**: `plan-lint check`, the user's yes, `plan-lint approve`, then build in the same
   session; no question re-opens the plan.
   One slice with no load-bearing question skips the plan.
-- **build**: per When this engages; fence each batch (`references/orchestrator-mode.md` Step 6).
+- **build**: per When this engages; fence each batch (`references/step-6-spawn.md`).
 - **knowledge**: `repo-knowledge` "Update and lint" with the changed path list
   (`git diff --name-only <base>...HEAD` plus the working tree), before prove so the gate covers
   it; `skip: no docs/knowledge/index.md`.
@@ -101,8 +101,19 @@ to add to CLAUDE.md.
 
 ## The steps
 
-Steps 1 and 2, research and the approved plan: `references/planning.md`. Steps 3 to 10, builders
-to close: `references/orchestrator-mode.md`. Read the second in orchestrator mode, and under Codex.
+Read only the file for the step in hand. Steps 3 to 10 run in orchestrator mode, and under Codex.
+
+| Step | File | Read it when |
+| --- | --- | --- |
+| 1 and 2: research, the approved plan | `references/planning.md` | researching and writing the plan |
+| 3: model and effort | `references/step-3-model-effort.md` | choosing who builds each unit |
+| 4: the brief | `references/step-4-brief.md`, then `references/brief-template.md` | writing a unit's brief |
+| 5: facts for builders | `references/step-5-facts.md` | filling in a brief |
+| 6: spawn | `references/step-6-spawn.md` | before the first spawn of a batch |
+| 7: verify the hand-back | `references/step-7-verify.md` | a builder reports |
+| 8: land and commit | `references/step-8-land.md` | landing a unit, or `land-worktree` refuses |
+| 9: QA the run | `references/step-9-qa.md` | the composed gate is green |
+| 10: close | `references/step-10-close.md` | every unit is landed |
 
 ## Reporting
 
